@@ -38,6 +38,12 @@ PanelWindow {
     signal dashboardClicked()
 
     function toggle() { abierto = !abierto; if (abierto) refrescar() }
+    // SUPER+T (v3.26): abre directo el selector de temas (Apariencia);
+    // si ya esta abierto ahi, lo cierra.
+    function toggleTemas() {
+        if (abierto && seccion === "apariencia") { abierto = false; return }
+        seccion = "apariencia"; abierto = true; refrescar()
+    }
     function cerrar() { abierto = false }
     function refrescar() { if (!lector.running) lector.running = true }
 
@@ -312,7 +318,7 @@ PanelWindow {
         temaActual = id
         fondoElegido = id
         guardar()
-        ejecutarYRefrescar("~/.config/selene/theme/cambiar-tema.sh " + id)
+        ejecutarYRefrescar("bash ~/.config/selene/theme/cambiar-tema.sh " + id)
     }
     property bool cristalActivo: true
     property int volumen: -1
@@ -469,7 +475,7 @@ PanelWindow {
     Process {
         id: lector
         command: ["bash", "-c",
-            "echo \"TEMA|$(~/.config/selene/theme/cambiar-tema.sh actual 2>/dev/null)\"; " +
+            "echo \"TEMA|$(bash ~/.config/selene/theme/cambiar-tema.sh actual 2>/dev/null)\"; " +
             "echo \"BLUR|$(hyprctl getoption decoration:blur:enabled 2>/dev/null | awk '/int:/{print $2}')\"; " +
             "v=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null); " +
             "echo \"VOL|$(echo \"$v\" | awk '{printf \"%d\", $2*100}')|$(echo \"$v\" | grep -c MUTED)\"; " +
@@ -1142,9 +1148,9 @@ PanelWindow {
                                             ventana.fondoElegido = modelData.id
                                             ventana.guardar()
                                             ventana.ejecutarYRefrescar(
-                                                "~/.config/selene/theme/cambiar-tema.sh generar-fondo "
+                                                "bash ~/.config/selene/theme/cambiar-tema.sh generar-fondo "
                                                 + modelData.id
-                                                + "; ~/.config/hypr/selene-fondo.sh estatico ~/.config/selene/wallpapers/"
+                                                + "; bash ~/.config/hypr/selene-fondo.sh estatico ~/.config/selene/wallpapers/"
                                                 + modelData.id + ".png")
                                         }
                                     }
@@ -1154,13 +1160,13 @@ PanelWindow {
                         Opcion {
                             etiqueta: ventana.textos.fondoAnimado
                             onElegida: ventana.ejecutarYRefrescar(
-                                "~/.config/hypr/selene-fondo.sh animado")
+                                "bash ~/.config/hypr/selene-fondo.sh animado")
                         }
                         Opcion {
                             etiqueta: ventana.textos.rotarFondo
                             onElegida: ventana.ejecutarYRefrescar(
                                 "f=$(ls ~/.config/selene/wallpapers/*.png 2>/dev/null | shuf -n1); "
-                                + "[ -n \"$f\" ] && { pkill -x swaybg; swaybg -i \"$f\" -m fill & }")
+                                + "[ -n \"$f\" ] && bash ~/.config/hypr/selene-fondo.sh estatico \"$f\"")
                         }
                         Nota { text: ventana.textos.notaFondos }
                         Item { Layout.fillHeight: true }
@@ -2021,7 +2027,7 @@ PanelWindow {
                             Interruptor {
                                 encendido: ventana.modoJuego
                                 onAlternado: ventana.ejecutarYRefrescar(
-                                    "~/.config/hypr/modo-juego.sh")
+                                    "bash ~/.config/hypr/modo-juego.sh")
                             }
                         }
                         Nota { text: ventana.textos.modoJuegoDesc }

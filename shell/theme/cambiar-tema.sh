@@ -15,6 +15,9 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEMAS="$DIR/temas"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+# Auto-reparacion: los packs visuales llegan sin +x (v3.26).
+chmod +x "$DIR/cambiar-tema.sh" "$CONFIG/hypr/selene-fondo.sh" \
+    "$CONFIG/hypr/modo-juego.sh" 2>/dev/null || true
 
 listar() {
     echo "Temas de Selene OS:"
@@ -65,9 +68,9 @@ NOMBRE="$(sed -n 's/.*"nombre": "\([^"]*\)".*/\1/p' "$JSON" | head -1)"
 # SVG para la vista previa), se genera aqui con los colores del tema
 # (degradado + brillo + luna) y queda en wallpapers/<tema>.png.
 generar_png() {
-    local destino="$DIR/../wallpapers/$TEMA.png"
+    local destino="$(cd "$DIR/.." && pwd)/wallpapers/$TEMA.png"
     [ -f "$destino" ] && return 0
-    mkdir -p "$DIR/../wallpapers"
+    mkdir -p "$(cd "$DIR/.." && pwd)/wallpapers"
     FONDO="$FONDO" SUPERFICIE="$SUPERFICIE" ACENTO1="$ACENTO1" \
     ACENTO2="$ACENTO2" ACENTO_SUAVE="$ACENTO_SUAVE" DESTINO="$destino" \
     python3 - <<'PYEOF'
@@ -108,7 +111,7 @@ PYEOF
 
 if [ "$SOLO_FONDO" = "1" ]; then
     generar_png
-    echo "$DIR/../wallpapers/$TEMA.png"
+    echo "$(cd "$DIR/.." && pwd)/wallpapers/$TEMA.png"
     exit 0
 fi
 
@@ -161,13 +164,14 @@ EOF
 # 4) Fondo de pantalla: hyprpaper.conf persistente + cambio en caliente
 #    si hyprpaper esta corriendo. Los fondos viven en ../wallpapers/
 #    respecto a este script (~/.config/selene/wallpapers/).
-FONDO_IMG="$DIR/../wallpapers/$TEMA.png"
+FONDO_IMG="$(cd "$DIR/.." && pwd)/wallpapers/$TEMA.png"
 [ -f "$FONDO_IMG" ] || generar_png || true
-[ -f "$FONDO_IMG" ] || FONDO_IMG="$DIR/../wallpapers/$TEMA.svg"
+[ -f "$FONDO_IMG" ] || FONDO_IMG="$(cd "$DIR/.." && pwd)/wallpapers/$TEMA.svg"
 mkdir -p "$CONFIG/selene"
 printf '%s\n' "$FONDO_IMG" > "$CONFIG/selene/fondo-actual"
 if command -v swaybg >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-}" ] && [ -f "$FONDO_IMG" ]; then
     pkill -x swaybg >/dev/null 2>&1 || true
+    sleep 0.2
     nohup swaybg -i "$FONDO_IMG" -m fill >/dev/null 2>&1 &
 fi
 

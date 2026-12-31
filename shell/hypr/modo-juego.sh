@@ -9,13 +9,16 @@
 set -u
 ESTADO="${XDG_RUNTIME_DIR:-/tmp}/selene-modo-juego"
 FONDO="$HOME/.config/hypr/selene-fondo.sh"
+# Auto-reparacion: los packs visuales llegan sin +x (v3.26).
+chmod +x "$HOME/.config/hypr/modo-juego.sh" "$FONDO" \
+    "$HOME/.config/selene/theme/cambiar-tema.sh" 2>/dev/null || true
 
 activar() {
     touch "$ESTADO"
     hyprctl eval 'hl.config({ decoration = { blur = { enabled = false }, shadow = { enabled = false }, inactive_opacity = 1.0 }, animations = { enabled = false } })' >/dev/null 2>&1
     # cava 20 fps y mpvpaper fuera: son los dos gastos constantes.
     pkill -x cava 2>/dev/null
-    [ -x "$FONDO" ] && "$FONDO" aplicar
+    [ -f "$FONDO" ] && bash "$FONDO" aplicar
     notify-send "Selene OS" "Modo Juego: efectos apagados, FPS primero" 2>/dev/null
 }
 
@@ -24,7 +27,7 @@ desactivar() {
     hyprctl eval 'hl.config({ decoration = { blur = { enabled = true }, shadow = { enabled = true }, inactive_opacity = 0.96 }, animations = { enabled = true } })' >/dev/null 2>&1
     # Visualizador relanza cava solo al ver que ya no hay Modo Juego;
     # el fondo vuelve a animado si estaba elegido.
-    [ -x "$FONDO" ] && "$FONDO" aplicar
+    [ -f "$FONDO" ] && bash "$FONDO" aplicar
     notify-send "Selene OS" "Modo normal: efectos visuales activados" 2>/dev/null
 }
 

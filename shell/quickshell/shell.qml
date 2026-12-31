@@ -6,6 +6,11 @@ import Quickshell.Io
 // con raton (logo de la barra/dock, iconos de la barra, clic derecho
 // en el escritorio) y por IPC (qs ipc call selene <funcion>).
 ShellRoot {
+    // v3.26: reaplicar el fondo al arrancar la shell. Si el autostart
+    // de Hyprland fallo (packs sin +x) o la shell se reinicio tras una
+    // actualizacion visual, el fondo vuelve solo, sin cerrar sesion.
+    Component.onCompleted: Quickshell.execDetached(
+        ["bash", "-c", "bash ~/.config/hypr/selene-fondo.sh aplicar"])
     // Primero: capa Bottom, bajo todo lo demas (nunca tapa instalador)
     Escritorio {
         onMenuClicked: lanzador.toggle()
@@ -74,5 +79,6 @@ ShellRoot {
         function notificaciones(): void { notificaciones.toggle() }
         function aviso(): void { notificaciones.lanzarAviso() }
         function ajustes(): void { ajustes.toggle() }
+        function temas(): void { ajustes.toggleTemas() }
     }
 }
