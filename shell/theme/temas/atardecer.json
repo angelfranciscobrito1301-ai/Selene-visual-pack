@@ -1,0 +1,25 @@
+{
+    "colores": {
+        "acento1": "#fb923c",
+        "acento2": "#e11d48",
+        "acentoSuave": "#fda4af",
+        "alerta": "#ffd166",
+        "borde": "#5b2333",
+        "error": "#ff6b6b",
+        "fondo": "#1f0a14",
+        "ok": "#5fffc4",
+        "superficie": "#381426",
+        "superficieTranslucida": "#381426cc",
+        "texto": "#fff7ed",
+        "textoSuave": "#fdba74"
+    },
+    "degradadoPrincipal": [
+        "#fb923c",
+        "#e11d48"
+    ],
+    "descripcion": "Naranja y rosa de atardecer sobre oscuro.",
+    "fuente": "JetBrainsMono Nerd Font",
+    "id": "atardecer",
+    "nombre": "Atardecer",
+    "radioBordes": 14
+}

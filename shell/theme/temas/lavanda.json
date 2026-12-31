@@ -1,0 +1,25 @@
+{
+    "colores": {
+        "acento1": "#cba6f7",
+        "acento2": "#89b4fa",
+        "acentoSuave": "#b4befe",
+        "alerta": "#ffd166",
+        "borde": "#45475a",
+        "error": "#ff6b6b",
+        "fondo": "#1e1e2e",
+        "ok": "#5fffc4",
+        "superficie": "#313244",
+        "superficieTranslucida": "#313244cc",
+        "texto": "#cdd6f4",
+        "textoSuave": "#a6adc8"
+    },
+    "degradadoPrincipal": [
+        "#cba6f7",
+        "#89b4fa"
+    ],
+    "descripcion": "Lavanda y azul suave, tranquilo para trabajar.",
+    "fuente": "JetBrainsMono Nerd Font",
+    "id": "lavanda",
+    "nombre": "Lavanda",
+    "radioBordes": 14
+}

@@ -69,7 +69,7 @@ PanelWindow {
               notaPuntero: "El puntero cambia al instante en el escritorio; algunas aplicaciones lo adoptan al volver a entrar.",
               temaIconos: "Tema de iconos",
               notaIconos: "Se aplica a las aplicaciones GTK; las que ya estan abiertas lo adoptan al reabrirlas. Los temas nuevos que instales aparecen aqui solos.",
-              tema: "Tema", fondo: "Fondo de pantalla", rotarFondo: "Rotar fondo", fondoAnimado: "Fondo animado (video)",
+              tema: "Tema", selectorTemas: "Selector de temas", aplicado: "Aplicado", notaTemas: "Pasa el mouse para verlo en grande y toca una miniatura para aplicar colores y fondo al instante, sin cerrar sesion.", fondo: "Fondo de pantalla", rotarFondo: "Rotar fondo", fondoAnimado: "Fondo animado (video)",
               cristal: "Cristal (desenfoque de paneles)",
               dockPosicion: "Posición del dock (siempre lateral)",
               izquierda: "Izquierda", derecha: "Derecha",
@@ -146,7 +146,7 @@ PanelWindow {
               notaPuntero: "O ponteiro muda na hora na area de trabalho; alguns aplicativos adotam ao entrar de novo.",
               temaIconos: "Tema de icones",
               notaIconos: "Aplica aos aplicativos GTK; os ja abertos adotam ao reabrir. Temas novos instalados aparecem aqui sozinhos.",
-              tema: "Tema", fondo: "Papel de parede", rotarFondo: "Trocar fundo", fondoAnimado: "Fundo animado (video)",
+              tema: "Tema", selectorTemas: "Seletor de temas", aplicado: "Aplicado", notaTemas: "Passe o mouse para ver grande e toque em uma miniatura para aplicar cores e fundo na hora, sem fechar sessao.", fondo: "Papel de parede", rotarFondo: "Trocar fundo", fondoAnimado: "Fundo animado (video)",
               cristal: "Cristal (desfoque dos painéis)",
               dockPosicion: "Posição do dock (sempre lateral)",
               izquierda: "Esquerda", derecha: "Direita",
@@ -223,7 +223,7 @@ PanelWindow {
               notaPuntero: "The pointer changes instantly on the desktop; some apps adopt it at next login.",
               temaIconos: "Icon theme",
               notaIconos: "Applies to GTK apps; already open ones adopt it when reopened. New themes you install appear here automatically.",
-              tema: "Theme", fondo: "Wallpaper", rotarFondo: "Rotate wallpaper", fondoAnimado: "Animated wallpaper (video)",
+              tema: "Theme", selectorTemas: "Theme selector", aplicado: "Applied", notaTemas: "Hover to preview it large and tap a thumbnail to apply colors and wallpaper instantly, without logging out.", fondo: "Wallpaper", rotarFondo: "Rotate wallpaper", fondoAnimado: "Animated wallpaper (video)",
               cristal: "Crystal (panel blur)",
               dockPosicion: "Dock position (always on the side)",
               izquierda: "Left", derecha: "Right",
@@ -286,6 +286,34 @@ PanelWindow {
 
     // ---- Estado real leido del sistema ----
     property string temaActual: ""
+    // Selector de temas (v3.24, imagen de Angel 31 dic 2026):
+    // vista grande arriba, miniaturas abajo, aplicar al instante.
+    property string temaVista: ""
+    readonly property var temasSelene: [
+        { id: "selene", etiqueta: "Selene", imagen: "selene.png", fondo: "#12081f", superficie: "#1d0f33", acento1: "#ff5fa2", acento2: "#9b5cff", texto: "#f5eefc", desc: { es: "Rosa a morado sobre oscuro. El tema original de Selene.", pt: "Rosa a roxo sobre escuro. O tema original do Selene.", en: "Pink to purple on dark. The original Selene theme." } },
+        { id: "lavanda", etiqueta: "Lavanda", imagen: "lavanda.svg", fondo: "#1e1e2e", superficie: "#313244", acento1: "#cba6f7", acento2: "#89b4fa", texto: "#cdd6f4", desc: { es: "Lavanda y azul suave, tranquilo para trabajar.", pt: "Lavanda e azul suave, tranquilo para trabalhar.", en: "Soft lavender and blue, calm for work." } },
+        { id: "ciberpunk", etiqueta: "Ciberpunk", imagen: "ciberpunk.svg", fondo: "#0d0221", superficie: "#1a0533", acento1: "#ff2a6d", acento2: "#05d9e8", texto: "#fef9c3", desc: { es: "Neon rosa y cian sobre noche profunda. Puro gamer.", pt: "Neon rosa e ciano sobre noite profunda. Puro gamer.", en: "Pink and cyan neon over deep night. Pure gamer." } },
+        { id: "oceano", etiqueta: "Oceano", imagen: "oceano.svg", fondo: "#04121f", superficie: "#0a2438", acento1: "#38bdf8", acento2: "#2563eb", texto: "#e0f2fe", desc: { es: "Azules de oceano, fresco y limpio.", pt: "Azuis de oceano, fresco e limpo.", en: "Ocean blues, fresh and clean." } },
+        { id: "bosque", etiqueta: "Bosque", imagen: "bosque.svg", fondo: "#0a1a12", superficie: "#14301f", acento1: "#a3e635", acento2: "#16a34a", texto: "#f0fdf4", desc: { es: "Verde bosque suave, sin neon.", pt: "Verde floresta suave, sem neon.", en: "Soft forest green, no neon." } },
+        { id: "atardecer", etiqueta: "Atardecer", imagen: "atardecer.svg", fondo: "#1f0a14", superficie: "#381426", acento1: "#fb923c", acento2: "#e11d48", texto: "#fff7ed", desc: { es: "Naranja y rosa de atardecer sobre oscuro.", pt: "Laranja e rosa do por do sol sobre escuro.", en: "Sunset orange and pink on dark." } },
+        { id: "verde", etiqueta: "Verde", imagen: "verde.png", fondo: "#06140d", superficie: "#0c2417", acento1: "#39ff8e", acento2: "#00b37a", texto: "#eafff2", desc: { es: "Verde neon a esmeralda. Estilo gamer.", pt: "Verde neon a esmeralda. Estilo gamer.", en: "Neon green to emerald. Gamer style." } },
+        { id: "gris", etiqueta: "Gris", imagen: "gris.png", fondo: "#101114", superficie: "#1c1e22", acento1: "#e8ebf0", acento2: "#8a93a3", texto: "#f2f3f5", desc: { es: "Grises elegantes, sobrio y sin colores fuertes.", pt: "Cinzas elegantes, sobrio e sem cores fortes.", en: "Elegant grays, sober, no strong colors." } },
+    ]
+    readonly property var temaVistaData: temaPorId(
+        temaVista !== "" ? temaVista
+        : (temaActual !== "" ? temaActual : "selene"))
+    function temaPorId(id) {
+        for (var i = 0; i < temasSelene.length; i++)
+            if (temasSelene[i].id === id) return temasSelene[i]
+        return temasSelene[0]
+    }
+    function aplicarTema(id) {
+        temaVista = id
+        temaActual = id
+        fondoElegido = id
+        guardar()
+        ejecutarYRefrescar("~/.config/selene/theme/cambiar-tema.sh " + id)
+    }
     property bool cristalActivo: true
     property int volumen: -1
     property bool silencio: false
@@ -875,28 +903,181 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    // Apariencia
+                    // Apariencia: selector de temas estilo imagen
+                    // (v3.24): vista grande arriba con barra y dock
+                    // de muestra, miniaturas abajo, aplicar al tocar.
                     ColumnLayout {
-                        anchors.fill: parent; spacing: 12
+                        anchors.fill: parent; spacing: 10
                         visible: ventana.seccion === "apariencia"
-                        TituloSeccion { text: ventana.textos.tema }
-                        RowLayout {
-                            Layout.fillWidth: true; spacing: 8
-                            Repeater {
-                                model: [
-                                    { id: "selene", etiqueta: "Selene" },
-                                    { id: "gris",   etiqueta: "Gris" },
-                                    { id: "verde",  etiqueta: "Verde" }
-                                ]
-                                Opcion {
-                                    required property var modelData
-                                    etiqueta: modelData.etiqueta
-                                    activa: ventana.temaActual === modelData.id
-                                    onElegida: ventana.ejecutarYRefrescar(
-                                        "~/.config/selene/theme/cambiar-tema.sh " + modelData.id)
+                        TituloSeccion { text: ventana.textos.selectorTemas }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 220
+                            radius: 16; clip: true
+                            color: ventana.temaVistaData.fondo
+                            border.width: 2
+                            border.color: ventana.temaActual === ventana.temaVistaData.id
+                                          ? ventana.temaVistaData.acento1
+                                          : Theme.borde
+                            Image {
+                                anchors.fill: parent
+                                source: "file://" + Quickshell.env("HOME")
+                                        + "/.config/selene/wallpapers/"
+                                        + ventana.temaVistaData.imagen
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                gradient: Gradient {
+                                    GradientStop { position: 0.45; color: "#00000000" }
+                                    GradientStop { position: 1.0; color: "#b3000000" }
+                                }
+                            }
+                            // Barra de muestra con los colores del tema
+                            Rectangle {
+                                anchors { top: parent.top; left: parent.left
+                                          right: parent.right; margins: 12 }
+                                height: 30; radius: 15; opacity: 0.92
+                                color: ventana.temaVistaData.superficie
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 14; anchors.rightMargin: 14
+                                    spacing: 8
+                                    Rectangle { width: 12; height: 12; radius: 6
+                                                color: ventana.temaVistaData.acento1 }
+                                    Rectangle { width: 12; height: 12; radius: 6
+                                                color: ventana.temaVistaData.acento2 }
+                                    Text {
+                                        text: "Selene OS"
+                                        color: ventana.temaVistaData.texto
+                                        font { family: Theme.fuente; pixelSize: 12; bold: true }
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    Text {
+                                        text: ventana.temaVistaData.etiqueta
+                                        color: ventana.temaVistaData.texto
+                                        font { family: Theme.fuente; pixelSize: 12 }
+                                    }
+                                }
+                            }
+                            // Dock lateral de muestra
+                            Rectangle {
+                                anchors { left: parent.left; leftMargin: 12
+                                          verticalCenter: parent.verticalCenter }
+                                width: 34; height: 170; radius: 17; opacity: 0.92
+                                color: ventana.temaVistaData.superficie
+                                ColumnLayout {
+                                    anchors.centerIn: parent; spacing: 12
+                                    Rectangle { width: 16; height: 16; radius: 8
+                                                color: ventana.temaVistaData.acento1 }
+                                    Rectangle { width: 16; height: 16; radius: 8
+                                                color: ventana.temaVistaData.acento2 }
+                                    Rectangle { width: 16; height: 16; radius: 8
+                                                color: ventana.temaVistaData.texto }
+                                    Rectangle { width: 16; height: 16; radius: 8
+                                                color: ventana.temaVistaData.acento1 }
+                                }
+                            }
+                            ColumnLayout {
+                                anchors { left: parent.left; right: parent.right
+                                          bottom: parent.bottom; margins: 18 }
+                                anchors.leftMargin: 58
+                                spacing: 4
+                                RowLayout {
+                                    spacing: 10
+                                    Text {
+                                        text: ventana.temaVistaData.etiqueta
+                                        color: ventana.temaVistaData.texto
+                                        font { family: Theme.fuente; pixelSize: 28; bold: true }
+                                    }
+                                    Rectangle {
+                                        visible: ventana.temaActual === ventana.temaVistaData.id
+                                        width: textoAplicado.implicitWidth + 20
+                                        height: 24; radius: 12
+                                        color: ventana.temaVistaData.acento2
+                                        Text {
+                                            id: textoAplicado
+                                            anchors.centerIn: parent
+                                            text: ventana.textos.aplicado
+                                            color: ventana.temaVistaData.texto
+                                            font { family: Theme.fuente; pixelSize: 11; bold: true }
+                                        }
+                                    }
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    text: ventana.temaVistaData.desc[ventana.idioma]
+                                    color: ventana.temaVistaData.texto
+                                    font { family: Theme.fuente; pixelSize: 13 }
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: ventana.aplicarTema(ventana.temaVistaData.id)
+                            }
+                        }
+                        // Miniaturas abajo, como la imagen de Angel
+                        Flickable {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 122
+                            contentWidth: filaTemas.implicitWidth
+                            contentHeight: height
+                            flickableDirection: Flickable.HorizontalFlick
+                            clip: true
+                            Row {
+                                id: filaTemas
+                                spacing: 10
+                                Repeater {
+                                    model: ventana.temasSelene
+                                    Column {
+                                        required property var modelData
+                                        width: 158; spacing: 4
+                                        Rectangle {
+                                            width: 158; height: 88
+                                            radius: 10; clip: true
+                                            color: modelData.fondo
+                                            border.width: ventana.temaActual === modelData.id ? 3 : 1
+                                            border.color: ventana.temaActual === modelData.id
+                                                          ? modelData.acento1 : Theme.borde
+                                            Image {
+                                                anchors.fill: parent
+                                                source: "file://" + Quickshell.env("HOME")
+                                                        + "/.config/selene/wallpapers/"
+                                                        + modelData.imagen
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                            }
+                                            Rectangle {
+                                                anchors { left: parent.left; right: parent.right
+                                                          bottom: parent.bottom }
+                                                height: 5
+                                                color: modelData.acento1
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                onEntered: ventana.temaVista = modelData.id
+                                                onClicked: ventana.aplicarTema(modelData.id)
+                                            }
+                                        }
+                                        Text {
+                                            width: 158
+                                            horizontalAlignment: Text.AlignHCenter
+                                            elide: Text.ElideRight
+                                            text: (ventana.temaActual === modelData.id ? "● " : "")
+                                                  + modelData.etiqueta
+                                            color: Theme.texto
+                                            font { family: Theme.fuente; pixelSize: 12
+                                                   bold: ventana.temaActual === modelData.id }
+                                        }
+                                    }
                                 }
                             }
                         }
+                        Nota { text: ventana.textos.notaTemas }
                         RowLayout {
                             Layout.fillWidth: true
                             Text {
@@ -916,7 +1097,6 @@ PanelWindow {
                                 }
                             }
                         }
-                        Item { Layout.fillHeight: true }
                     }
 
                     // Fondos de pantalla: su propia pantalla (v3.22)
@@ -924,17 +1104,14 @@ PanelWindow {
                         anchors.fill: parent; spacing: 12
                         visible: ventana.seccion === "fondos"
                         TituloSeccion { text: ventana.textos.fondo }
-                        RowLayout {
-                            Layout.fillWidth: true; spacing: 8
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 4; columnSpacing: 8; rowSpacing: 8
                             Repeater {
-                                model: [
-                                    { id: "selene", etiqueta: "Selene" },
-                                    { id: "gris",   etiqueta: "Gris" },
-                                    { id: "verde",  etiqueta: "Verde" }
-                                ]
+                                model: ventana.temasSelene
                                 Rectangle {
                                     required property var modelData
-                                    Layout.fillWidth: true; height: 190; radius: 10
+                                    Layout.fillWidth: true; height: 150; radius: 10
                                     color: Theme.panelSolido
                                     border.color: ventana.fondoElegido === modelData.id
                                                   ? Theme.acento1 : Theme.borde
@@ -944,7 +1121,7 @@ PanelWindow {
                                         anchors.fill: parent
                                         source: "file://" + Quickshell.env("HOME")
                                                 + "/.config/selene/wallpapers/"
-                                                + modelData.id + ".png"
+                                                + modelData.imagen
                                         fillMode: Image.PreserveAspectCrop
                                         asynchronous: true
                                     }
@@ -965,7 +1142,9 @@ PanelWindow {
                                             ventana.fondoElegido = modelData.id
                                             ventana.guardar()
                                             ventana.ejecutarYRefrescar(
-                                                "~/.config/hypr/selene-fondo.sh estatico ~/.config/selene/wallpapers/"
+                                                "~/.config/selene/theme/cambiar-tema.sh generar-fondo "
+                                                + modelData.id
+                                                + "; ~/.config/hypr/selene-fondo.sh estatico ~/.config/selene/wallpapers/"
                                                 + modelData.id + ".png")
                                         }
                                     }

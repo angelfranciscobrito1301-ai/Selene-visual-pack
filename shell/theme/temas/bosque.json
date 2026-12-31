@@ -1,0 +1,25 @@
+{
+    "colores": {
+        "acento1": "#a3e635",
+        "acento2": "#16a34a",
+        "acentoSuave": "#86efac",
+        "alerta": "#ffd166",
+        "borde": "#245c36",
+        "error": "#ff6b6b",
+        "fondo": "#0a1a12",
+        "ok": "#5fffc4",
+        "superficie": "#14301f",
+        "superficieTranslucida": "#14301fcc",
+        "texto": "#f0fdf4",
+        "textoSuave": "#bbf7d0"
+    },
+    "degradadoPrincipal": [
+        "#a3e635",
+        "#16a34a"
+    ],
+    "descripcion": "Verde bosque suave, sin neon.",
+    "fuente": "JetBrainsMono Nerd Font",
+    "id": "bosque",
+    "nombre": "Bosque",
+    "radioBordes": 14
+}

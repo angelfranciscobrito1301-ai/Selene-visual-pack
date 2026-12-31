@@ -1,0 +1,25 @@
+{
+    "colores": {
+        "acento1": "#ff2a6d",
+        "acento2": "#05d9e8",
+        "acentoSuave": "#ff71ce",
+        "alerta": "#ffd166",
+        "borde": "#3d0a5e",
+        "error": "#ff6b6b",
+        "fondo": "#0d0221",
+        "ok": "#5fffc4",
+        "superficie": "#1a0533",
+        "superficieTranslucida": "#1a0533cc",
+        "texto": "#fef9c3",
+        "textoSuave": "#d1f7ff"
+    },
+    "degradadoPrincipal": [
+        "#ff2a6d",
+        "#05d9e8"
+    ],
+    "descripcion": "Neon rosa y cian sobre noche profunda. Puro gamer.",
+    "fuente": "JetBrainsMono Nerd Font",
+    "id": "ciberpunk",
+    "nombre": "Ciberpunk",
+    "radioBordes": 14
+}

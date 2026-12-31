@@ -1,0 +1,25 @@
+{
+    "colores": {
+        "acento1": "#38bdf8",
+        "acento2": "#2563eb",
+        "acentoSuave": "#7dd3fc",
+        "alerta": "#ffd166",
+        "borde": "#164e63",
+        "error": "#ff6b6b",
+        "fondo": "#04121f",
+        "ok": "#5fffc4",
+        "superficie": "#0a2438",
+        "superficieTranslucida": "#0a2438cc",
+        "texto": "#e0f2fe",
+        "textoSuave": "#93c5fd"
+    },
+    "degradadoPrincipal": [
+        "#38bdf8",
+        "#2563eb"
+    ],
+    "descripcion": "Azules de oceano, fresco y limpio.",
+    "fuente": "JetBrainsMono Nerd Font",
+    "id": "oceano",
+    "nombre": "Oceano",
+    "radioBordes": 14
+}
