@@ -1,8 +1,1 @@
-{
-  "nombre": "Selene OS - pack visual",
-  "version": "3.16",
-  "url": "https://github.com/angelfranciscobrito1301-ai/Selene-visual-pack/archive/5bd398eae5979121b7f019c937f562911c9d383b.tar.gz",
-  "sha256": "7573a7015a49a339c03a21e8443e72b9a826f493e60da345f05df8e421cb5188",
-  "firma": "",
-  "notas": "Pack visual v3.16: todo personalizable en Ajustes > Personalizacion: barra superior (iconos, etiquetas, tamano, reloj), dock izquierda/derecha y magnificacion, ventanas flotantes arrastrables o mosaico, cristal y esquinas."
-}
+{"firma":"","nombre":"Selene OS - pack visual","notas":"Pack visual v3.17: botones rojo/amarillo/verde en la esquina real de la ventana activa y asa de arrastre junto a los botones para mover la ventana sin teclas.","sha256":"78f78d31c52b937451e93d946091ca2f943226d2bd7ffc8f21fea279733cfbe0","url":"https://github.com/angelfranciscobrito1301-ai/Selene-visual-pack/archive/b69f5af217f539f6c120db02cfb5b6e475561757.tar.gz","version":"3.17"}
