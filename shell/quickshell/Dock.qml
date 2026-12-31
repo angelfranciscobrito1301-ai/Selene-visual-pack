@@ -3,16 +3,23 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 
-// Dock lateral Selene v3.23: ventanas abiertas/minimizadas con
-// indicador y clic para restaurar/enfocar (Angel tuvo que instalar
-// Plank porque el dock no las mostraba). Posicion izquierda/derecha y
-// magnificacion personalizables en Ajustes > Personalizacion
-// (Preferencias.qml, se aplica al instante). Siempre lateral,
-// nunca inferior. Ligero: solo reacciona al mouse.
+// Dock lateral Selene v3.28: aplicaciones fijas + UNA ENTRADA POR
+// CADA VENTANA ABIERTA (Angel, 31 dic 2026: "no estan apareciendo
+// las ventanas de las aplicaciones abiertas en el dock lateral,
+// deberian aparecer y cerrarse al cerrarla"). Antes solo aparecian
+// agrupadas por clase las apps NO fijas, y las fijas solo mostraban
+// un punto de 6 px: abrir Firefox/Terminal/Steam no anadia nada
+// visible. Ahora cada ventana abierta aparece en la seccion de
+// abajo con su icono y su titulo al pasar el mouse, la minimizada
+// se ve atenuada con anillo, clic la restaura/enfoca, clic derecho
+// la cierra, y al cerrarse la ventana su entrada desaparece sola
+// (la lista se deriva de hyprctl clients cada 600 ms).
+// Posicion izquierda/derecha y magnificacion personalizables en
+// Ajustes > Personalizacion (Preferencias.qml, al instante).
+// Siempre lateral, nunca inferior.
 // v3.23 (Angel): al pasar el mouse NO se pone borde ni fondo de
-// color sobre el icono; el icono solo se agranda un poquito (1.15,
-// de 34 a ~39 px, dentro de su pastilla de 42 y su casilla de 44)
-// sin cubrir a los vecinos, que ya no se magnifican.
+// color sobre el icono; el icono solo se agranda un poquito (1.15)
+// sin cubrir a los vecinos.
 PanelWindow {
     id: dock
     readonly property bool aLaDerecha: Preferencias.dockPosicion === "derecha"
@@ -27,8 +34,8 @@ PanelWindow {
     // la franja del tooltip. Sin mascara, el resto es transparente
     // pero bloquearia el clic derecho del escritorio.
     mask: Region {
-        x: dock.aLaDerecha && dock.hover < 0 ? 264 - 76 : 0; y: 0
-        width: dock.hover >= 0 ? 264 : 76
+        x: dock.aLaDerecha && dock.hover < 0 && dock.hoverVentana < 0 ? 264 - 76 : 0; y: 0
+        width: dock.hover >= 0 || dock.hoverVentana >= 0 ? 264 : 76
         height: dock.height
     }
     color: "transparent"
@@ -46,6 +53,7 @@ PanelWindow {
     }
 
     property int hover: -1
+    property int hoverVentana: -1
     // Iconos reales del tema Selene aprobado por Angel
     // accion: senal interna; cmd: comando real. Instalar solo en live:
     // en el sistema instalado la entrada desaparece (no boton muerto).
@@ -66,41 +74,80 @@ PanelWindow {
         return lista
     }
 
+    // Icono real de una ventana por su clase: primero el .desktop
+    // que coincida (DesktopEntries), despues el tema de iconos del
+    // sistema (Quickshell.iconPath) y por ultimo el tema Selene.
+    // Con cache por clase: se resuelve una vez por aplicacion.
+    property var cacheIconos: ({})
+    function iconoDe(clase) {
+        if (!clase) return ""
+        if (dock.cacheIconos[clase] !== undefined) return dock.cacheIconos[clase]
+        var nombre = clase.toLowerCase()
+        try {
+            var entrada = DesktopEntries.heuristicLookup(clase)
+            if (entrada && entrada.icon) nombre = entrada.icon
+        } catch (e) {}
+        var fuente = ""
+        if (nombre.charAt(0) === "/") fuente = "file://" + nombre
+        else {
+            try { fuente = Quickshell.iconPath(nombre, true) } catch (e2) {}
+            if (!fuente)
+                fuente = "file:///usr/share/icons/Selene/scalable/apps/" + nombre + ".svg"
+        }
+        dock.cacheIconos[clase] = fuente
+        return fuente
+    }
+
     // Ventanas abiertas (hyprctl clients). Minimizada = en
-    // special:minimizadas (asi minimiza BotonesVentana).
+    // special:minimizadas (asi minimiza BotonesVentana). Cada
+    // cliente se enriquece al llegar: clase/titulo con respaldo
+    // initialClass/initialTitle (XWayland), minimizada, activa e
+    // icono ya resuelto. Al cerrarse una ventana deja de venir en
+    // la lista y su entrada del dock desaparece sola.
     property var clientes: []
     Process {
         id: procClientes
         command: ["hyprctl", "clients", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { dock.clientes = JSON.parse(text) } catch (e) { dock.clientes = [] }
+                var lista = []
+                try { lista = JSON.parse(text) } catch (e) { lista = [] }
+                for (var i = 0; i < lista.length; i++) {
+                    var c = lista[i]
+                    c._clase = c.class || c.initialClass || ""
+                    c._titulo = c.title || c.initialTitle || c._clase
+                    c._minimizada = !!(c.workspace && c.workspace.name === "special:minimizadas")
+                    c._activa = c.focusHistoryID === 0
+                    c._icono = dock.iconoDe(c._clase)
+                }
+                dock.clientes = lista
             }
         }
     }
     Timer {
-        interval: 900; running: true; repeat: true; triggeredOnStart: true
+        interval: 600; running: true; repeat: true; triggeredOnStart: true
         onTriggered: if (!procClientes.running) procClientes.running = true
+    }
+    function refrescar() {
+        if (!procClientes.running) procClientes.running = true
     }
     function infoVentana(clase) {
         var r = { abierta: false, minimizada: false, address: "", titulo: "", cuenta: 0 }
         if (!clase) return r
         for (var i = 0; i < dock.clientes.length; i++) {
             var c = dock.clientes[i]
-            if ((c.class || "").toLowerCase() !== clase.toLowerCase()) continue
+            if ((c._clase || "").toLowerCase() !== clase.toLowerCase()) continue
             r.cuenta++
-            var min = c.workspace && c.workspace.name === "special:minimizadas"
-            if (!r.abierta || (r.minimizada && !min)) {
-                r.address = c.address; r.titulo = c.title || ""; r.minimizada = !!min
+            if (!r.abierta || (r.minimizada && !c._minimizada)) {
+                r.address = c.address; r.titulo = c._titulo || ""; r.minimizada = !!c._minimizada
             }
             r.abierta = true
         }
         return r
     }
-    // Fijas con estado + abiertas no fijas al final (como Plank).
+    // Fijas con su indicador de abierta/minimizada.
     property var entradas: {
         var lista = []
-        var fijas = {}
         for (var i = 0; i < dock.apps.length; i++) {
             var a = dock.apps[i]
             var e = { icono: a.icono, logo: !!a.logo, etiqueta: a.etiqueta,
@@ -108,39 +155,43 @@ PanelWindow {
             var info = dock.infoVentana(e.clase)
             e.abierta = info.abierta; e.minimizada = info.minimizada
             e.address = info.address; e.titulo = info.titulo; e.cuenta = info.cuenta
-            e.esExtra = false
-            if (e.clase) fijas[e.clase.toLowerCase()] = true
             lista.push(e)
         }
-        var vistas = {}
-        for (var j = 0; j < dock.clientes.length; j++) {
-            var c = dock.clientes[j]
-            var clase = c.class || ""
-            if (!clase || fijas[clase.toLowerCase()] || vistas[clase.toLowerCase()]) continue
-            vistas[clase.toLowerCase()] = true
-            var inf = dock.infoVentana(clase)
-            lista.push({ icono: clase.toLowerCase(), logo: false,
-                etiqueta: inf.titulo || clase, accion: "", cmd: "", clase: clase,
-                abierta: true, minimizada: inf.minimizada, address: inf.address,
-                titulo: inf.titulo, cuenta: inf.cuenta, esExtra: true })
+        return lista
+    }
+    // Una entrada por ventana abierta, tambien de las apps fijas:
+    // aparece al abrirse y desaparece al cerrarse.
+    property var ventanas: {
+        var lista = []
+        for (var i = 0; i < dock.clientes.length; i++) {
+            var c = dock.clientes[i]
+            if (!c.address || (!c._clase && !c._titulo)) continue
+            lista.push({ address: c.address, clase: c._clase,
+                         etiqueta: c._titulo || c._clase, icono: c._icono,
+                         minimizada: !!c._minimizada, activa: !!c._activa })
         }
         return lista
     }
     function restaurar(address, minimizada) {
-        // CORRECCION v3.19: en v3.18 este script llevaba \\' dentro de
-        // una cadena JS de comilla simple, error de sintaxis QML que
-        // impedia cargar shell.qml entero (sin barra, sin dock, sin
-        // medidor de temperaturas en la Samsung de Angel). Ahora las
-        // cadenas JS son de comilla doble y las simples del sed van
-        // libres dentro. Verificado con qmllint del arbol v39h.
+        // CORRECCION v3.19: en v3.18 este script llevaba una comilla
+        // simple escapada dentro de una cadena JS de comilla simple,
+        // error de sintaxis QML que impedia cargar shell.qml entero
+        // (sin barra, sin dock, sin medidor en la Samsung de Angel).
+        // Ahora las cadenas JS son de comilla doble y las simples
+        // del sed van libres dentro. Verificado con qmllint v39h.
         Quickshell.execDetached(["bash", "-c",
             "addr=\"$1\"; if [ \"$2\" = 1 ]; then " +
             "ws=$(hyprctl activeworkspace -j | sed -n 's/.*\"id\": *\\([-0-9]*\\).*/\\1/p' | head -1); " +
             "[ -n \"$ws\" ] && hyprctl dispatch \"hl.dsp.window.move({ workspace = $ws, window = \\\"address:$addr\\\" })\"; fi; " +
             "hyprctl dispatch \"hl.dsp.focus({ window = \\\"address:$addr\\\" })\"",
             "selene-dock", address, minimizada ? "1" : "0"])
+        dock.refrescar()
     }
-
+    function cerrar(address) {
+        Quickshell.execDetached(["hyprctl", "dispatch",
+            "hl.dsp.window.close({ window = \"address:" + address + "\" })"])
+        dock.refrescar()
+    }
 
     Rectangle {
         anchors.left: dock.aLaDerecha ? undefined : parent.left
@@ -242,6 +293,99 @@ PanelWindow {
                             else if (modelData.accion === "tienda") dock.tiendaClicked()
                             else if (modelData.accion === "ajustes") dock.ajustesClicked()
                             else proc.exec(["bash", "-c", modelData.cmd])
+                        }
+                    }
+                }
+            }
+
+            // Separador entre fijas y ventanas abiertas
+            Rectangle {
+                visible: dock.ventanas.length > 0
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 30; height: 1
+                color: Theme.borde
+            }
+
+            // Ventanas abiertas: una por ventana, aparecen al
+            // abrirse y desaparecen al cerrarse. Clic restaura o
+            // enfoca, clic derecho cierra la ventana.
+            Repeater {
+                model: dock.ventanas
+                Item {
+                    id: ventana
+                    required property var modelData
+                    required property int index
+                    width: 44; height: 40
+
+                    readonly property real escala: Preferencias.dockMagnificacion
+                        && dock.hoverVentana === index ? 1.15 : 1.0
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 38; height: 38; radius: 12
+                        color: Theme.panelSolido
+                        border.width: 0
+                        Image {
+                            id: iconoVentana
+                            anchors.centerIn: parent
+                            width: 30; height: 30
+                            scale: ventana.escala
+                            Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                            source: modelData.icono
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            opacity: modelData.minimizada ? 0.45 : 1.0
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            scale: ventana.escala
+                            Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                            visible: iconoVentana.status !== Image.Ready
+                            text: modelData.etiqueta.charAt(0).toUpperCase()
+                            color: Theme.texto
+                            font { family: Theme.fuente; pixelSize: 16; bold: true }
+                        }
+                    }
+                    // Indicador: activa (punto grande) / abierta
+                    // (punto) / minimizada (anillo)
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom; anchors.bottomMargin: -2
+                        width: modelData.activa ? 8 : 6; height: modelData.activa ? 8 : 6
+                        radius: width / 2
+                        color: modelData.minimizada ? "transparent" : Theme.acento1
+                        border.color: Theme.acento1; border.width: 1
+                    }
+                    Rectangle {
+                        visible: dock.hoverVentana === index
+                        anchors.left: dock.aLaDerecha ? undefined : parent.right
+                        anchors.leftMargin: 14
+                        anchors.right: dock.aLaDerecha ? parent.left : undefined
+                        anchors.rightMargin: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(etiquetaVentana.implicitWidth, 180) + 18; height: 28; radius: 9
+                        color: Theme.panelSolido; border.color: Theme.borde
+                        Text {
+                            id: etiquetaVentana
+                            anchors.centerIn: parent
+                            width: Math.min(implicitWidth, 180)
+                            elide: Text.ElideRight
+                            text: modelData.etiqueta + (modelData.minimizada ? " (minimizada)" : "")
+                            color: Theme.texto
+                            font.family: Theme.fuente; font.pixelSize: 12
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onEntered: dock.hoverVentana = index
+                        onExited: if (dock.hoverVentana === index) dock.hoverVentana = -1
+                        onClicked: function(mouse) {
+                            if (mouse.button === Qt.RightButton)
+                                dock.cerrar(modelData.address)
+                            else
+                                dock.restaurar(modelData.address, modelData.minimizada)
                         }
                     }
                 }
