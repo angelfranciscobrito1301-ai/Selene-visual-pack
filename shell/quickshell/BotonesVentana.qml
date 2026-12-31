@@ -22,17 +22,21 @@ PanelWindow {
     id: ventana
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "selene-botones-ventana"
+    // CORRECCION v3.17 (31 dic 2026, Angel: botones fuera de lugar):
+    // sin exclusionMode Ignore, el compositor desplazaba esta
+    // superficie hacia abajo por la zona exclusiva de la barra
+    // superior (42 px), asi que los margenes absolutos calculados
+    // desde hyprctl caian 42 px dentro del contenido de la ventana.
+    // Con Ignore los margenes son coordenadas reales de pantalla.
+    exclusionMode: ExclusionMode.Ignore
     // Anclada arriba-izquierda de la PANTALLA solo como sistema de
     // coordenadas: los margenes se calculan desde la esquina superior
     // derecha de la ventana activa, asi los botones quedan en su
-    // esquina (maximizada o flotante), nunca en medio del contenido
-    // ni sobre la barra superior (que ocupa la esquina de la pantalla
-    // con Ajustes/encendido).
+    // esquina (maximizada o flotante), nunca en medio del contenido.
     anchors { top: true; left: true }
     margins {
-        // 4 px bajo el borde superior de la ventana; nunca bajo la
-        // barra (42 px) si la ventana flota pegada arriba.
-        top: geometriaValida ? Math.max(ventanaY + 4, 46) : 50
+        // 6 px bajo el borde superior real de la ventana activa.
+        top: geometriaValida ? Math.max(ventanaY + 6, 0) : 50
         // Borde derecho de los botones a 16 px del borde derecho de
         // la ventana (8 de margen + 8 de relleno interno de la fila).
         left: geometriaValida
@@ -172,6 +176,32 @@ PanelWindow {
                     anchors.fill: parent
                     hoverEnabled: true
                     onClicked: ventana.accion('hl.dsp.workspace.toggle_special("minimizadas")')
+                }
+            }
+            // Asa de arrastre (v3.17, Angel: las ventanas no se
+            // dejaban arrastrar): Hyprland no dibuja barra de titulo
+            // y arrastrar el contenido de kitty/Steam no mueve la
+            // ventana. Mantener presionada esta asa y mover el raton
+            // arrastra la ventana activa, sin teclas. ALT+arrastrar
+            // y SUPER+arrastrar siguen valiendo en cualquier punto.
+            Rectangle {
+                visible: ventana.hayActiva
+                width: 30; height: 20; radius: 10
+                color: ratonAsa.containsMouse ? "#5a4a8a" : "#33265c"
+                opacity: 0.92
+                border.color: "#66ffffff"; border.width: 1
+                Text {
+                    anchors.centerIn: parent
+                    text: "⠿"
+                    color: "#ffffff"
+                    font { family: Theme.fuente; pixelSize: 13; bold: true }
+                }
+                MouseArea {
+                    id: ratonAsa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.SizeAllCursor
+                    onPressed: ventana.accion('hl.dsp.window.drag()')
                 }
             }
             BotonVentana {

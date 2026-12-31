@@ -31,6 +31,7 @@ hl.config({
   general = {
     gaps_in = 6, gaps_out = 12, border_size = 2,
     layout = "dwindle", resize_on_border = true,
+    extend_border_grab_area = 15,
   },
   decoration = {
     rounding = redondez, active_opacity = 1.0, inactive_opacity = 0.96,
@@ -57,9 +58,12 @@ hl.layer_rule({ match = { namespace = "selene-botones-ventana" }, blur = true, i
 -- El instalador queda en mosaico para que ocupe su pantalla, y un
 -- juego en pantalla completa sigue a pantalla completa.
 if not ventanas_mosaico then
-  hl.window_rule({ match = { class = ".*" }, float = true, center = true })
-  hl.window_rule({ match = { class = "^(calamares|Calamares)$" }, tile = true })
+  hl.window_rule({ name = "selene-flotantes", match = { class = ".*" }, float = true, center = true })
+  hl.window_rule({ name = "selene-instalador", match = { class = "^(calamares|Calamares)$" }, tile = true })
 end
+-- Arrastrar sin barra de titulo (v3.17): asa junto a los botones
+-- de ventana (BotonesVentana.qml), ALT+arrastrar o SUPER+arrastrar
+-- desde cualquier punto, borde ancho para redimensionar.
 local M = "SUPER"
 hl.bind(M .. " + Q", hl.dsp.exec_cmd("kitty"))
 hl.bind(M .. " + C", hl.dsp.window.close())
