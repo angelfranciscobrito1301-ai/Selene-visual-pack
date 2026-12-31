@@ -3,12 +3,16 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 
-// Dock lateral Selene v3.19: ventanas abiertas/minimizadas con
+// Dock lateral Selene v3.23: ventanas abiertas/minimizadas con
 // indicador y clic para restaurar/enfocar (Angel tuvo que instalar
 // Plank porque el dock no las mostraba). Posicion izquierda/derecha y
 // magnificacion personalizables en Ajustes > Personalizacion
 // (Preferencias.qml, se aplica al instante). Siempre lateral,
 // nunca inferior. Ligero: solo reacciona al mouse.
+// v3.23 (Angel): al pasar el mouse NO se pone borde ni fondo de
+// color sobre el icono; el icono solo se agranda un poquito (1.15,
+// de 34 a ~39 px, dentro de su pastilla de 42 y su casilla de 44)
+// sin cubrir a los vecinos, que ya no se magnifican.
 PanelWindow {
     id: dock
     readonly property bool aLaDerecha: Preferencias.dockPosicion === "derecha"
@@ -158,26 +162,30 @@ PanelWindow {
             Repeater {
                 model: dock.entradas
                 Item {
+                    id: entrada
                     required property var modelData
                     required property int index
                     width: 44; height: 44
 
-                    readonly property real escala: !Preferencias.dockMagnificacion ? 1.0
-                        : dock.hover === index ? 1.5
-                        : Math.abs(dock.hover - index) === 1 ? 1.22 : 1.0
+                    // Solo el icono bajo el mouse, un poquito (1.15):
+                    // 34 px -> ~39 px, cabe en la pastilla de 42 y en
+                    // la casilla de 44, no tapa a los vecinos.
+                    readonly property real escala: Preferencias.dockMagnificacion
+                        && dock.hover === index ? 1.15 : 1.0
 
                     Rectangle {
                         anchors.centerIn: parent
                         width: 42; height: 42; radius: 13
-                        scale: parent.escala
-                        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                        color: dock.hover === index ? Theme.acento2 : Theme.panelSolido
-                        border.color: dock.hover === index ? Theme.acento1 : Theme.borde
-                        border.width: 1
+                        // Sin borde y sin cambio de fondo al hover:
+                        // nada se pone encima del icono (Angel v3.23).
+                        color: Theme.panelSolido
+                        border.width: 0
                         Image {
                             id: iconoDock
                             anchors.centerIn: parent
                             width: 34; height: 34
+                            scale: entrada.escala
+                            Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                             source: modelData.logo ? Qt.resolvedUrl("logo-selene-os.png")
                                 : "file:///usr/share/icons/Selene/scalable/apps/" + modelData.icono + ".svg"
                             sourceClipRect: modelData.logo ? Qt.rect(90, 95, 330, 220) : Qt.rect(0, 0, 0, 0)
@@ -188,6 +196,8 @@ PanelWindow {
                         // Respaldo visible si el icono no carga: inicial
                         Text {
                             anchors.centerIn: parent
+                            scale: entrada.escala
+                            Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                             visible: iconoDock.status !== Image.Ready
                             text: modelData.etiqueta.charAt(0)
                             color: Theme.texto
