@@ -1,8 +1,8 @@
 {
   "nombre": "Selene OS - pack visual",
-  "version": "3.12",
-  "url": "https://github.com/angelfranciscobrito1301-ai/Selene-visual-pack/archive/0793b535894b2a62963c0391286505a9e7fe44ed.tar.gz",
-  "sha256": "8e7c59ea6eaee380e2f7af15a5ad39d0c872de707d10ffe7ffa53322f0eb27c2",
+  "version": "3.13",
+  "url": "https://github.com/angelfranciscobrito1301-ai/Selene-visual-pack/archive/3ab2c9e20f6d835e856f4e3ccbd734852eaf1dcf.tar.gz",
+  "sha256": "599b3498cbcfe1818b25142b04665c0a31fa4bc3d0b5d14baecb792370fbb1bf",
   "firma": "",
-  "notas": "Pack visual v3.12: botones de ventana en su esquina y Wi-Fi desde Controles con contrasena, sin cuadro blanco."
+  "notas": "Pack visual v3.13: barra superior solo iconos, sin nombres ni numeros; el dato completo en tooltip al pasar el mouse."
 }
