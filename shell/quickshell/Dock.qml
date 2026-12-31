@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 
-// Dock lateral Selene v3.18: ventanas abiertas/minimizadas con
+// Dock lateral Selene v3.19: ventanas abiertas/minimizadas con
 // indicador y clic para restaurar/enfocar (Angel tuvo que instalar
 // Plank porque el dock no las mostraba). Posicion izquierda/derecha y
 // magnificacion personalizables en Ajustes > Personalizacion
@@ -123,11 +123,17 @@ PanelWindow {
         return lista
     }
     function restaurar(address, minimizada) {
+        // CORRECCION v3.19: en v3.18 este script llevaba \\' dentro de
+        // una cadena JS de comilla simple, error de sintaxis QML que
+        // impedia cargar shell.qml entero (sin barra, sin dock, sin
+        // medidor de temperaturas en la Samsung de Angel). Ahora las
+        // cadenas JS son de comilla doble y las simples del sed van
+        // libres dentro. Verificado con qmllint del arbol v39h.
         Quickshell.execDetached(["bash", "-c",
-            'addr="$1"; if [ "$2" = 1 ]; then ' +
-            'ws=$(hyprctl activeworkspace -j | sed -n \'s/.*"id": *\([-0-9]*\).*/\1/p\' | head -1); ' +
-            '[ -n "$ws" ] && hyprctl dispatch "hl.dsp.window.move({ workspace = $ws, window = \\"address:$addr\\" })"; fi; ' +
-            'hyprctl dispatch "hl.dsp.focus({ window = \\"address:$addr\\" })"',
+            "addr=\"$1\"; if [ \"$2\" = 1 ]; then " +
+            "ws=$(hyprctl activeworkspace -j | sed -n 's/.*\"id\": *\\([-0-9]*\\).*/\\1/p' | head -1); " +
+            "[ -n \"$ws\" ] && hyprctl dispatch \"hl.dsp.window.move({ workspace = $ws, window = \\\"address:$addr\\\" })\"; fi; " +
+            "hyprctl dispatch \"hl.dsp.focus({ window = \\\"address:$addr\\\" })\"",
             "selene-dock", address, minimizada ? "1" : "0"])
     }
 
@@ -183,7 +189,7 @@ PanelWindow {
                         Text {
                             anchors.centerIn: parent
                             visible: iconoDock.status !== Image.Ready
-                            text: modelData.etiqueta + (modelData.minimizada ? " (minimizada)" : "") + (modelData.cuenta > 1 ? " ×" + modelData.cuenta : "").charAt(0)
+                            text: modelData.etiqueta.charAt(0)
                             color: Theme.texto
                             font { family: Theme.fuente; pixelSize: 18; bold: true }
                         }
