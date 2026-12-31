@@ -1,8 +1,8 @@
 {
   "nombre": "Selene OS - pack visual",
-  "version": "3.14",
-  "url": "https://github.com/angelfranciscobrito1301-ai/Selene-visual-pack/archive/1d64cfea1be624d43d827e5084e8053b84e849f1.tar.gz",
-  "sha256": "7c3033870f6abca6e5ee57dd5eb2fe8b20c1a058c5cd4dd724dda906496e771a",
+  "version": "3.15",
+  "url": "https://github.com/angelfranciscobrito1301-ai/Selene-visual-pack/archive/ddb37f9fdef9dad7a23237313764d530d2635ea7.tar.gz",
+  "sha256": "cac6f6f9f5d5e39769469f028fe2837efe36e5e921163a2ce3d2b638a9e2ed25",
   "firma": "",
-  "notas": "Pack visual v3.14: Actualizaciones busca sola al abrir y el pack se instala desde el panel sin comandos ni terminal; barra superior solo iconos con tooltip."
+  "notas": "Pack visual v3.15: Wi-Fi guarda la clave en el sistema y sin powersave para que no se desconecte; modo juego completo y fondo animado."
 }
