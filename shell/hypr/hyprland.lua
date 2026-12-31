@@ -49,9 +49,13 @@ hl.config({
     extend_border_grab_area = 15,
   },
   decoration = {
-    rounding = redondez, active_opacity = 1.0, inactive_opacity = 0.96,
-    blur = { enabled = cristal, size = 6, passes = 2, new_optimizations = true },
-    shadow = { enabled = true, range = 12, render_power = 2 },
+    -- v3.29 rendimiento (CPU 70%, 75-80 C en la Samsung): blur
+    -- size 4 / 1 pasada (antes 6/2), ventanas inactivas opacas
+    -- (0.96 obligaba a componer translucidez siempre) y sombra
+    -- mas corta. El cristal se sigue viendo; Modo Juego apaga todo.
+    rounding = redondez, active_opacity = 1.0, inactive_opacity = 1.0,
+    blur = { enabled = cristal, size = 4, passes = 1, new_optimizations = true },
+    shadow = { enabled = true, range = 8, render_power = 2 },
   },
   animations = { enabled = true },
   cursor = { no_hardware_cursors = true },

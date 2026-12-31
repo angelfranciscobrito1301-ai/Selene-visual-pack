@@ -86,7 +86,8 @@ PanelWindow {
     property bool btActivo: false
     property int brilloPct: -1
 
-    // Estado real de red/bluetooth/brillo, refrescado cada 5 s.
+    // Estado real de red/bluetooth/brillo, refrescado cada 15 s
+    // (v3.29 rendimiento: nmcli/bluetoothctl no necesitan mas).
     Process {
         id: estado
         command: ["bash", "-c",
@@ -107,7 +108,7 @@ PanelWindow {
         }
     }
     Timer {
-        interval: 5000; running: true; repeat: true; triggeredOnStart: true
+        interval: 15000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: if (!estado.running) estado.running = true
     }
 
@@ -277,7 +278,7 @@ PanelWindow {
                 font.pixelSize: Math.round(13 * Preferencias.escalaBarra)
                 font.bold: true
                 Timer {
-                    interval: 1000; running: true; repeat: true; triggeredOnStart: true
+                    interval: 5000; running: true; repeat: true; triggeredOnStart: true
                     onTriggered: reloj.text = Qt.formatDateTime(new Date(),
                         bar.vertical ? (Preferencias.reloj24h ? "hh:mm" : "h:mm")
                         : Preferencias.reloj24h ? "ddd dd MMM  hh:mm"

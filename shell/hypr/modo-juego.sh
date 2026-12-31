@@ -16,7 +16,7 @@ chmod +x "$HOME/.config/hypr/modo-juego.sh" "$FONDO" \
 activar() {
     touch "$ESTADO"
     hyprctl eval 'hl.config({ decoration = { blur = { enabled = false }, shadow = { enabled = false }, inactive_opacity = 1.0 }, animations = { enabled = false } })' >/dev/null 2>&1
-    # cava 20 fps y mpvpaper fuera: son los dos gastos constantes.
+    # cava y mpvpaper fuera: son los dos gastos constantes.
     pkill -x cava 2>/dev/null
     [ -f "$FONDO" ] && bash "$FONDO" aplicar
     notify-send "Selene OS" "Modo Juego: efectos apagados, FPS primero" 2>/dev/null
@@ -24,7 +24,7 @@ activar() {
 
 desactivar() {
     rm -f "$ESTADO"
-    hyprctl eval 'hl.config({ decoration = { blur = { enabled = true }, shadow = { enabled = true }, inactive_opacity = 0.96 }, animations = { enabled = true } })' >/dev/null 2>&1
+    hyprctl eval 'hl.config({ decoration = { blur = { enabled = true }, shadow = { enabled = true }, inactive_opacity = 1.0 }, animations = { enabled = true } })' >/dev/null 2>&1
     # Visualizador relanza cava solo al ver que ya no hay Modo Juego;
     # el fondo vuelve a animado si estaba elegido.
     [ -f "$FONDO" ] && bash "$FONDO" aplicar

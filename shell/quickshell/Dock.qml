@@ -13,7 +13,7 @@ import Quickshell.Io
 // abajo con su icono y su titulo al pasar el mouse, la minimizada
 // se ve atenuada con anillo, clic la restaura/enfoca, clic derecho
 // la cierra, y al cerrarse la ventana su entrada desaparece sola
-// (la lista se deriva de hyprctl clients cada 600 ms).
+// (la lista se deriva de hyprctl clients sondeo compartido Ventanas.qml).
 // Posicion izquierda/derecha y magnificacion personalizables en
 // Ajustes > Personalizacion (Preferencias.qml, al instante).
 // Siempre lateral, nunca inferior.
@@ -98,39 +98,13 @@ PanelWindow {
         return fuente
     }
 
-    // Ventanas abiertas (hyprctl clients). Minimizada = en
-    // special:minimizadas (asi minimiza BotonesVentana). Cada
-    // cliente se enriquece al llegar: clase/titulo con respaldo
-    // initialClass/initialTitle (XWayland), minimizada, activa e
-    // icono ya resuelto. Al cerrarse una ventana deja de venir en
+    // Ventanas abiertas: fuente unica compartida Ventanas.qml
+    // (v3.29 rendimiento: un solo sondeo para dock y botones, y la
+    // lista solo cambia si cambio algo visible). Minimizada = en
+    // special:minimizadas. Al cerrarse una ventana deja de venir en
     // la lista y su entrada del dock desaparece sola.
-    property var clientes: []
-    Process {
-        id: procClientes
-        command: ["hyprctl", "clients", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var lista = []
-                try { lista = JSON.parse(text) } catch (e) { lista = [] }
-                for (var i = 0; i < lista.length; i++) {
-                    var c = lista[i]
-                    c._clase = c.class || c.initialClass || ""
-                    c._titulo = c.title || c.initialTitle || c._clase
-                    c._minimizada = !!(c.workspace && c.workspace.name === "special:minimizadas")
-                    c._activa = c.focusHistoryID === 0
-                    c._icono = dock.iconoDe(c._clase)
-                }
-                dock.clientes = lista
-            }
-        }
-    }
-    Timer {
-        interval: 600; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: if (!procClientes.running) procClientes.running = true
-    }
-    function refrescar() {
-        if (!procClientes.running) procClientes.running = true
-    }
+    property var clientes: Ventanas.clientes
+    function refrescar() { Ventanas.refrescar() }
     function infoVentana(clase) {
         var r = { abierta: false, minimizada: false, address: "", titulo: "", cuenta: 0 }
         if (!clase) return r
@@ -167,7 +141,7 @@ PanelWindow {
             var c = dock.clientes[i]
             if (!c.address || (!c._clase && !c._titulo)) continue
             lista.push({ address: c.address, clase: c._clase,
-                         etiqueta: c._titulo || c._clase, icono: c._icono,
+                         etiqueta: c._titulo || c._clase, icono: dock.iconoDe(c._clase),
                          minimizada: !!c._minimizada, activa: !!c._activa })
         }
         return lista

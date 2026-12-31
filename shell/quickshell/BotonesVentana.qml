@@ -51,7 +51,7 @@ PanelWindow {
 
     property bool hayActiva: false
     property bool pantallaCompleta: false
-    property int minimizadas: 0
+    property int minimizadas: Ventanas.minimizadas
     property string titulo: ""
     // Geometria de la ventana activa (hyprctl activewindow: at/size).
     // Se conserva la ultima valida: al minimizar, el chip de
@@ -61,45 +61,22 @@ PanelWindow {
     property int ventanaY: 0
     property int ventanaAncho: 0
 
-    Process {
-        id: lector
-        // Sin python3 por sondeo: ambos JSON se parsean aqui en QML.
-        command: ["bash", "-c",
-            "hyprctl activewindow -j 2>/dev/null; echo ---; " +
-            "hyprctl workspaces -j 2>/dev/null"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var partes = text.split("---")
-                try {
-                    var a = JSON.parse(partes[0])
-                    ventana.hayActiva = !!(a && a.class)
-                    ventana.pantallaCompleta = !!(a && a.fullscreen === 2)
-                    ventana.titulo = (a && a.title) ? a.title : ""
-                    if (ventana.hayActiva && a.at && a.size
-                            && a.size[0] > 0 && a.size[1] > 0) {
-                        ventana.ventanaX = a.at[0]
-                        ventana.ventanaY = a.at[1]
-                        ventana.ventanaAncho = a.size[0]
-                        ventana.geometriaValida = true
-                    }
-                } catch (e) { ventana.hayActiva = false }
-                try {
-                    var ws = JSON.parse(partes[1])
-                    var total = 0
-                    for (var i = 0; i < ws.length; i++)
-                        if (ws[i].name === "special:minimizadas")
-                            total += ws[i].windows || 0
-                    ventana.minimizadas = total
-                } catch (e) { ventana.minimizadas = 0 }
-                if (ventana.pantallaCompleta) ventana.hayActiva = false
-            }
+    // v3.29 rendimiento: sin sondeo propio. Antes bash + 2 hyprctl
+    // cada 300 ms; ahora la fuente unica Ventanas.qml (1 hyprctl
+    // cada 500 ms compartido con el dock). La geometria se conserva
+    // si no hay activa: el chip de minimizadas queda donde estaba.
+    property var activa: Ventanas.activa
+    onActivaChanged: {
+        var a = activa
+        pantallaCompleta = !!(a && a.fullscreen === 2)
+        hayActiva = !!(a && a._clase) && !pantallaCompleta
+        titulo = (a && a._titulo) ? a._titulo : ""
+        if (hayActiva && a.at && a.size && a.size[0] > 0 && a.size[1] > 0) {
+            ventanaX = a.at[0]
+            ventanaY = a.at[1]
+            ventanaAncho = a.size[0]
+            geometriaValida = true
         }
-    }
-    Timer {
-        // 300 ms: los botones siguen foco/movimiento sin quedarse
-        // sobre la ventana anterior (antes 600 con python3 extra).
-        interval: 300; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: if (!lector.running) lector.running = true
     }
 
     function accion(expr) {
