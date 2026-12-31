@@ -11,9 +11,20 @@ end
 local ventanas_mosaico = ajustes:find('"ventanasModo"%s*:%s*"mosaico"') ~= nil
 local cristal = ajustes:find('"cristal"%s*:%s*false') == nil
 local redondez = tonumber(ajustes:match('"redondez"%s*:%s*(%d+)')) or 14
-hl.env("XCURSOR_SIZE", "24")
-hl.env("XCURSOR_THEME", "Adwaita")
-hl.env("HYPRCURSOR_SIZE", "24")
+-- Mouse y puntero (Ajustes > Mouse y puntero, v3.22)
+local sensibilidad = tonumber(ajustes:match('"sensibilidad"%s*:%s*(-?[%d%.]+)')) or 0
+if sensibilidad < -1 then sensibilidad = -1 end
+if sensibilidad > 1 then sensibilidad = 1 end
+local aceleracion = ajustes:match('"aceleracion"%s*:%s*"(%a+)"') or "adaptive"
+if aceleracion ~= "flat" and aceleracion ~= "adaptive" then aceleracion = "adaptive" end
+local scroll_natural = ajustes:find('"scrollNatural"%s*:%s*true') ~= nil
+local zurdo = ajustes:find('"zurdo"%s*:%s*true') ~= nil
+local cursor_tema = ajustes:match('"cursorTema"%s*:%s*"([%w%._%-]+)"') or "Adwaita"
+local cursor_tamano = tonumber(ajustes:match('"cursorTamano"%s*:%s*(%d+)')) or 24
+hl.env("XCURSOR_SIZE", tostring(cursor_tamano))
+hl.env("XCURSOR_THEME", cursor_tema)
+hl.env("HYPRCURSOR_SIZE", tostring(cursor_tamano))
+hl.env("HYPRCURSOR_THEME", cursor_tema)
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 hl.on("hyprland.start", function()
   hl.exec_cmd("quickshell")
@@ -25,7 +36,10 @@ hl.config({
     kb_layout = "es,pt,us",
     kb_options = "grp:alt_shift_toggle",
     follow_mouse = 1,
-    sensitivity = 0,
+    sensitivity = sensibilidad,
+    accel_profile = aceleracion,
+    natural_scroll = scroll_natural,
+    left_handed = zurdo,
     touchpad = { natural_scroll = true },
   },
   general = {

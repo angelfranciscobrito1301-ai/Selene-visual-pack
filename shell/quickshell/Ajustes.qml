@@ -55,6 +55,20 @@ PanelWindow {
               red: "Red", sonido: "Sonido", pantalla: "Pantalla",
               energia: "Energía", teclado: "Teclado e idioma",
               juego: "Modo Juego", sistema: "Sistema", acerca: "Acerca de",
+              fondos: "Fondos de pantalla", mouse: "Mouse y puntero",
+              iconos: "Temas de iconos",
+              notaFondos: "Toca un fondo para aplicarlo al instante. El animado usa video si el equipo lo soporta; si no, queda el estatico.",
+              sensibilidad: "Sensibilidad del mouse",
+              aceleracion: "Aceleracion del mouse",
+              sinAceleracion: "Sin aceleracion (juegos)",
+              conAceleracion: "Con aceleracion (oficina)",
+              scrollNatural: "Desplazamiento natural del mouse",
+              zurdo: "Mouse para zurdos (botones invertidos)",
+              punteroTema: "Tema del puntero",
+              punteroTamano: "Tamano del puntero",
+              notaPuntero: "El puntero cambia al instante en el escritorio; algunas aplicaciones lo adoptan al volver a entrar.",
+              temaIconos: "Tema de iconos",
+              notaIconos: "Se aplica a las aplicaciones GTK; las que ya estan abiertas lo adoptan al reabrirlas. Los temas nuevos que instales aparecen aqui solos.",
               tema: "Tema", fondo: "Fondo de pantalla", rotarFondo: "Rotar fondo", fondoAnimado: "Fondo animado (video)",
               cristal: "Cristal (desenfoque de paneles)",
               dockPosicion: "Posición del dock (siempre lateral)",
@@ -118,6 +132,20 @@ PanelWindow {
               red: "Rede", sonido: "Som", pantalla: "Tela",
               energia: "Energia", teclado: "Teclado e idioma",
               juego: "Modo Jogo", sistema: "Sistema", acerca: "Sobre",
+              fondos: "Papeis de parede", mouse: "Mouse e ponteiro",
+              iconos: "Temas de icones",
+              notaFondos: "Toque em um fundo para aplicar na hora. O animado usa video se o equipamento suportar; se nao, fica o estatico.",
+              sensibilidad: "Sensibilidade do mouse",
+              aceleracion: "Aceleracao do mouse",
+              sinAceleracion: "Sem aceleracao (jogos)",
+              conAceleracion: "Com aceleracao (escritorio)",
+              scrollNatural: "Rolagem natural do mouse",
+              zurdo: "Mouse para canhotos (botoes invertidos)",
+              punteroTema: "Tema do ponteiro",
+              punteroTamano: "Tamanho do ponteiro",
+              notaPuntero: "O ponteiro muda na hora na area de trabalho; alguns aplicativos adotam ao entrar de novo.",
+              temaIconos: "Tema de icones",
+              notaIconos: "Aplica aos aplicativos GTK; os ja abertos adotam ao reabrir. Temas novos instalados aparecem aqui sozinhos.",
               tema: "Tema", fondo: "Papel de parede", rotarFondo: "Trocar fundo", fondoAnimado: "Fundo animado (video)",
               cristal: "Cristal (desfoque dos painéis)",
               dockPosicion: "Posição do dock (sempre lateral)",
@@ -181,6 +209,20 @@ PanelWindow {
               red: "Network", sonido: "Sound", pantalla: "Display",
               energia: "Power", teclado: "Keyboard and language",
               juego: "Game Mode", sistema: "System", acerca: "About",
+              fondos: "Wallpapers", mouse: "Mouse and pointer",
+              iconos: "Icon themes",
+              notaFondos: "Tap a wallpaper to apply it instantly. The animated one uses video if the device supports it; otherwise the static one stays.",
+              sensibilidad: "Mouse sensitivity",
+              aceleracion: "Mouse acceleration",
+              sinAceleracion: "No acceleration (games)",
+              conAceleracion: "With acceleration (office)",
+              scrollNatural: "Natural mouse scrolling",
+              zurdo: "Left-handed mouse (swapped buttons)",
+              punteroTema: "Pointer theme",
+              punteroTamano: "Pointer size",
+              notaPuntero: "The pointer changes instantly on the desktop; some apps adopt it at next login.",
+              temaIconos: "Icon theme",
+              notaIconos: "Applies to GTK apps; already open ones adopt it when reopened. New themes you install appear here automatically.",
               tema: "Theme", fondo: "Wallpaper", rotarFondo: "Rotate wallpaper", fondoAnimado: "Animated wallpaper (video)",
               cristal: "Crystal (panel blur)",
               dockPosicion: "Dock position (always on the side)",
@@ -298,6 +340,16 @@ PanelWindow {
     property bool reloj24h: true
     property string ventanasModo: "flotante"
     property int redondez: 14
+    // Mouse, puntero e iconos (v3.22)
+    property real sensibilidad: 0
+    property string aceleracion: "adaptive"
+    property bool scrollNatural: false
+    property bool zurdo: false
+    property string cursorTema: "Adwaita"
+    property int cursorTamano: 24
+    property string iconosTema: "Selene"
+    property var temasCursor: []
+    property var temasIconos: []
 
     function guardar() {
         var datos = {
@@ -328,11 +380,49 @@ PanelWindow {
             reloj24h: reloj24h,
             ventanasModo: ventanasModo,
             cristal: cristalActivo,
-            redondez: redondez
+            redondez: redondez,
+            sensibilidad: sensibilidad,
+            aceleracion: aceleracion,
+            scrollNatural: scrollNatural,
+            zurdo: zurdo,
+            cursorTema: cursorTema,
+            cursorTamano: cursorTamano,
+            iconosTema: iconosTema
         }
         Quickshell.execDetached(["bash", "-c",
             "mkdir -p \"$HOME/.config/selene\" && printf '%s' \"$1\" > \"$HOME/.config/selene/ajustes.json\"",
             "selene-ajustes", JSON.stringify(datos)])
+    }
+
+    function aplicarMouse() {
+        guardar()
+        ejecutarYRefrescar("hyprctl eval 'hl.config({ input = { sensitivity = "
+            + sensibilidad.toFixed(2)
+            + ", accel_profile = \"" + aceleracion + "\""
+            + ", natural_scroll = " + (scrollNatural ? "true" : "false")
+            + ", left_handed = " + (zurdo ? "true" : "false") + " } })'")
+    }
+    function aplicarCursor() {
+        guardar()
+        ejecutarYRefrescar("hyprctl setcursor " + cursorTema + " " + cursorTamano)
+    }
+    function aplicarIconos() {
+        guardar()
+        ejecutarYRefrescar(
+            "for v in gtk-3.0 gtk-4.0; do mkdir -p \"$HOME/.config/$v\"; "
+            + "printf '[Settings]\\ngtk-icon-theme-name=" + iconosTema
+            + "\\n' > \"$HOME/.config/$v/settings.ini\"; done; "
+            + "gsettings set org.gnome.desktop.interface icon-theme "
+            + iconosTema + " 2>/dev/null; true")
+    }
+    function tituloSeccionActual() {
+        var t = textos
+        var mapa = { apariencia: t.apariencia, fondos: t.fondos,
+            dock: t.dock, iconos: t.iconos, mouse: t.mouse,
+            pantalla: t.pantalla, red: t.red, sonido: t.sonido,
+            energia: t.energia, teclado: t.teclado, juego: t.juego,
+            sistema: t.sistema, acerca: t.acerca }
+        return mapa[seccion] || t.titulo
     }
 
     anchors { top: true; bottom: true; left: true; right: true }
@@ -378,12 +468,18 @@ PanelWindow {
             "echo \"KERNEL|$(uname -r)\"; " +
             "echo \"RAM|$(free -m 2>/dev/null | awk '/^Mem:/{print $2\" \"$7}')\"; " +
             "echo \"CPU|$(grep -m1 'model name' /proc/cpuinfo 2>/dev/null | cut -d: -f2- | sed 's/^ //')\"; " +
+            "for d in /usr/share/icons/* $HOME/.local/share/icons/* $HOME/.icons/*; do " +
+            "[ -d \"$d/cursors\" ] && echo \"CURSOR|$(basename \"$d\")\"; " +
+            "n=$(basename \"$d\"); " +
+            "[ -f \"$d/index.theme\" ] && [ \"$n\" != default ] && echo \"ICONO|$n\"; done; " +
             "echo \"JSON|$(cat ~/.config/selene/ajustes.json 2>/dev/null)\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 var redesNuevas = []
                 var btNuevos = []
                 var salidasNuevas = []
+                var cursorNuevos = []
+                var iconoNuevos = []
                 for (var linea of text.trim().split("\n")) {
                     var p = linea.split("|")
                     if (p[0] === "TEMA") ventana.temaActual = (p[1] || "").trim()
@@ -411,6 +507,10 @@ PanelWindow {
                         ventana.ramDisponible = ram[1] || ""
                     }
                     else if (p[0] === "CPU") ventana.procesador = (p[1] || "").trim()
+                    else if (p[0] === "CURSOR" && p[1] && !cursorNuevos.includes(p[1]))
+                        cursorNuevos.push(p[1])
+                    else if (p[0] === "ICONO" && p[1] && !iconoNuevos.includes(p[1]))
+                        iconoNuevos.push(p[1])
                     else if (p[0] === "JSON" && p[1]) {
                         try {
                             var datos = JSON.parse(p.slice(1).join("|"))
@@ -438,12 +538,25 @@ PanelWindow {
                             if (datos.ventanasModo) ventana.ventanasModo = datos.ventanasModo
                             if (datos.redondez !== undefined)
                                 ventana.redondez = datos.redondez
+                            if (datos.sensibilidad !== undefined)
+                                ventana.sensibilidad = datos.sensibilidad
+                            if (datos.aceleracion) ventana.aceleracion = datos.aceleracion
+                            if (datos.scrollNatural !== undefined)
+                                ventana.scrollNatural = datos.scrollNatural === true
+                            if (datos.zurdo !== undefined)
+                                ventana.zurdo = datos.zurdo === true
+                            if (datos.cursorTema) ventana.cursorTema = datos.cursorTema
+                            if (datos.cursorTamano !== undefined)
+                                ventana.cursorTamano = datos.cursorTamano
+                            if (datos.iconosTema) ventana.iconosTema = datos.iconosTema
                         } catch (e) { /* json invalido: se usan los valores por defecto */ }
                     }
                 }
                 ventana.redes = redesNuevas
                 ventana.dispositivosBt = btNuevos
                 ventana.salidas = salidasNuevas
+                if (cursorNuevos.length > 0) ventana.temasCursor = cursorNuevos
+                if (iconoNuevos.length > 0) ventana.temasIconos = iconoNuevos
             }
         }
     }
@@ -657,9 +770,10 @@ PanelWindow {
     MouseArea { anchors.fill: parent; onClicked: ventana.cerrar() }
 
     Rectangle {
-        anchors.centerIn: parent
-        width: Math.min(940, parent.width - 40)
-        height: Math.min(640, parent.height - 40)
+        // Pantalla completa por seccion (orden Angel 31 dic 2026):
+        // cada seccion abre su pantalla entera, no una pestanita.
+        anchors.fill: parent
+        anchors.margins: 18
         radius: Theme.radio + 8
         color: Theme.panel
         border.color: Theme.borde; border.width: 1
@@ -700,7 +814,10 @@ PanelWindow {
                     Repeater {
                         model: [
                             { id: "apariencia", icono: "󰏘", etiqueta: ventana.textos.apariencia },
+                            { id: "fondos",     icono: "󰸉", etiqueta: ventana.textos.fondos },
                             { id: "dock",       icono: "󰍜", etiqueta: ventana.textos.dock },
+                            { id: "iconos",     icono: "󰀻", etiqueta: ventana.textos.iconos },
+                            { id: "mouse",      icono: "󰍽", etiqueta: ventana.textos.mouse },
                             { id: "red",        icono: "󰖩", etiqueta: ventana.textos.red },
                             { id: "sonido",     icono: "󰕾", etiqueta: ventana.textos.sonido },
                             { id: "pantalla",   icono: "󰍹", etiqueta: ventana.textos.pantalla },
@@ -712,7 +829,7 @@ PanelWindow {
                         ]
                         Rectangle {
                             required property var modelData
-                            Layout.fillWidth: true; height: 40; radius: 10
+                            Layout.fillWidth: true; height: 38; radius: 10
                             color: ventana.seccion === modelData.id
                                    ? Theme.acento2 : "transparent"
                             border.color: ventana.seccion === modelData.id
@@ -740,7 +857,20 @@ PanelWindow {
                     color: Theme.borde
                 }
 
-                // ---- Contenido de la seccion elegida ----
+                // ---- Contenido de la seccion elegida (pantalla entera) ----
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 12
+                    Text {
+                        text: ventana.tituloSeccionActual()
+                        color: Theme.texto
+                        font { family: Theme.fuente; pixelSize: 26; bold: true }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true; height: 1
+                        color: Theme.borde
+                    }
                 Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -767,6 +897,32 @@ PanelWindow {
                                 }
                             }
                         }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                text: ventana.textos.cristal
+                                color: Theme.texto
+                                font { family: Theme.fuente; pixelSize: 13 }
+                                Layout.fillWidth: true
+                            }
+                            Interruptor {
+                                encendido: ventana.cristalActivo
+                                onAlternado: {
+                                    ventana.cristalActivo = !ventana.cristalActivo
+                                    ventana.guardar()
+                                    ventana.ejecutarYRefrescar(
+                                        "hyprctl eval 'hl.config({ decoration = { blur = { enabled = "
+                                        + (ventana.cristalActivo ? "true" : "false") + " } } })'")
+                                }
+                            }
+                        }
+                        Item { Layout.fillHeight: true }
+                    }
+
+                    // Fondos de pantalla: su propia pantalla (v3.22)
+                    ColumnLayout {
+                        anchors.fill: parent; spacing: 12
+                        visible: ventana.seccion === "fondos"
                         TituloSeccion { text: ventana.textos.fondo }
                         RowLayout {
                             Layout.fillWidth: true; spacing: 8
@@ -778,7 +934,7 @@ PanelWindow {
                                 ]
                                 Rectangle {
                                     required property var modelData
-                                    Layout.fillWidth: true; height: 92; radius: 10
+                                    Layout.fillWidth: true; height: 190; radius: 10
                                     color: Theme.panelSolido
                                     border.color: ventana.fondoElegido === modelData.id
                                                   ? Theme.acento1 : Theme.borde
@@ -827,26 +983,133 @@ PanelWindow {
                                 "f=$(ls ~/.config/selene/wallpapers/*.png 2>/dev/null | shuf -n1); "
                                 + "[ -n \"$f\" ] && { pkill -x swaybg; swaybg -i \"$f\" -m fill & }")
                         }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                text: ventana.textos.cristal
-                                color: Theme.texto
-                                font { family: Theme.fuente; pixelSize: 13 }
-                                Layout.fillWidth: true
-                            }
-                            Interruptor {
-                                encendido: ventana.cristalActivo
-                                onAlternado: {
-                                    ventana.cristalActivo = !ventana.cristalActivo
-                                    ventana.guardar()
-                                    ventana.ejecutarYRefrescar(
-                                        "hyprctl eval 'hl.config({ decoration = { blur = { enabled = "
-                                        + (ventana.cristalActivo ? "true" : "false") + " } } })'")
+                        Nota { text: ventana.textos.notaFondos }
+                        Item { Layout.fillHeight: true }
+                    }
+
+                    // Temas de iconos: detectados del equipo (v3.22)
+                    ColumnLayout {
+                        anchors.fill: parent; spacing: 12
+                        visible: ventana.seccion === "iconos"
+                        TituloSeccion { text: ventana.textos.temaIconos }
+                        Repeater {
+                            model: ventana.temasIconos
+                            Opcion {
+                                required property var modelData
+                                etiqueta: (ventana.iconosTema === modelData ? "● " : "○ ") + modelData
+                                activa: ventana.iconosTema === modelData
+                                onElegida: {
+                                    ventana.iconosTema = modelData
+                                    ventana.aplicarIconos()
                                 }
                             }
                         }
+                        Nota {
+                            visible: ventana.temasIconos.length === 0
+                            text: ventana.textos.noDisponible
+                        }
+                        Nota { text: ventana.textos.notaIconos }
                         Item { Layout.fillHeight: true }
+                    }
+
+                    // Mouse y puntero (v3.22)
+                    Flickable {
+                        anchors.fill: parent
+                        visible: ventana.seccion === "mouse"
+                        contentHeight: columnaMouse.implicitHeight
+                        clip: true
+                        ColumnLayout {
+                            id: columnaMouse
+                            width: parent.width
+                            spacing: 12
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    text: ventana.textos.sensibilidad + ": "
+                                          + ventana.sensibilidad.toFixed(2)
+                                    color: Theme.texto
+                                    font { family: Theme.fuente; pixelSize: 13 }
+                                    Layout.fillWidth: true
+                                }
+                            }
+                            Deslizador {
+                                valor: Math.round((ventana.sensibilidad + 1) * 50)
+                                onFijado: pct => {
+                                    ventana.sensibilidad = pct / 50 - 1
+                                    ventana.aplicarMouse()
+                                }
+                            }
+                            TituloSeccion { text: ventana.textos.aceleracion }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Opcion {
+                                    etiqueta: ventana.textos.sinAceleracion
+                                    activa: ventana.aceleracion === "flat"
+                                    onElegida: {
+                                        ventana.aceleracion = "flat"
+                                        ventana.aplicarMouse()
+                                    }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.conAceleracion
+                                    activa: ventana.aceleracion === "adaptive"
+                                    onElegida: {
+                                        ventana.aceleracion = "adaptive"
+                                        ventana.aplicarMouse()
+                                    }
+                                }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.scrollNatural
+                                encendido: ventana.scrollNatural
+                                onAlternado: {
+                                    ventana.scrollNatural = !ventana.scrollNatural
+                                    ventana.aplicarMouse()
+                                }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.zurdo
+                                encendido: ventana.zurdo
+                                onAlternado: {
+                                    ventana.zurdo = !ventana.zurdo
+                                    ventana.aplicarMouse()
+                                }
+                            }
+                            TituloSeccion { text: ventana.textos.punteroTema }
+                            Repeater {
+                                model: ventana.temasCursor
+                                Opcion {
+                                    required property var modelData
+                                    etiqueta: (ventana.cursorTema === modelData ? "● " : "○ ") + modelData
+                                    activa: ventana.cursorTema === modelData
+                                    onElegida: {
+                                        ventana.cursorTema = modelData
+                                        ventana.aplicarCursor()
+                                    }
+                                }
+                            }
+                            Nota {
+                                visible: ventana.temasCursor.length === 0
+                                text: ventana.textos.noDisponible
+                            }
+                            TituloSeccion { text: ventana.textos.punteroTamano }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Repeater {
+                                    model: [16, 24, 32, 48]
+                                    Opcion {
+                                        required property var modelData
+                                        etiqueta: modelData + " px"
+                                        activa: ventana.cursorTamano === modelData
+                                        onElegida: {
+                                            ventana.cursorTamano = modelData
+                                            ventana.aplicarCursor()
+                                        }
+                                    }
+                                }
+                            }
+                            Nota { text: ventana.textos.notaPuntero }
+                        }
                     }
 
                     // Personalizacion: barra, dock, ventanas (v3.16)
@@ -1706,6 +1969,7 @@ PanelWindow {
                         }
                         Item { Layout.fillHeight: true }
                     }
+                }
                 }
             }
         }
