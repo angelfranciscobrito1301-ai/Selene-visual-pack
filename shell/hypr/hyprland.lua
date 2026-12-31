@@ -1,6 +1,16 @@
 -- Selene OS - Hyprland v0.1 (pack visual de Rayo, convertido a Lua para Hyprland 0.57)
 -- Gamer primero: todo efecto visual se apaga con Modo Juego (SUPER+G).
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+-- Preferencias visuales de Ajustes (~/.config/selene/ajustes.json).
+-- Se leen al iniciar sesion y al recargar (hyprctl reload).
+local ajustes = ""
+do
+  local f = io.open(os.getenv("HOME") .. "/.config/selene/ajustes.json", "r")
+  if f then ajustes = f:read("*a") or ""; f:close() end
+end
+local ventanas_mosaico = ajustes:find('"ventanasModo"%s*:%s*"mosaico"') ~= nil
+local cristal = ajustes:find('"cristal"%s*:%s*false') == nil
+local redondez = tonumber(ajustes:match('"redondez"%s*:%s*(%d+)')) or 14
 hl.env("XCURSOR_SIZE", "24")
 hl.env("XCURSOR_THEME", "Adwaita")
 hl.env("HYPRCURSOR_SIZE", "24")
@@ -23,8 +33,8 @@ hl.config({
     layout = "dwindle", resize_on_border = true,
   },
   decoration = {
-    rounding = 14, active_opacity = 1.0, inactive_opacity = 0.96,
-    blur = { enabled = true, size = 6, passes = 2, new_optimizations = true },
+    rounding = redondez, active_opacity = 1.0, inactive_opacity = 0.96,
+    blur = { enabled = cristal, size = 6, passes = 2, new_optimizations = true },
     shadow = { enabled = true, range = 12, render_power = 2 },
   },
   animations = { enabled = true },
@@ -40,6 +50,16 @@ hl.animation({ leaf = "fade", enabled = true, speed = 4, bezier = "default" })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 4, bezier = "selene", style = "slide" })
 hl.layer_rule({ match = { namespace = "quickshell" }, blur = true, ignore_alpha = 0.2 })
 hl.layer_rule({ match = { namespace = "selene-botones-ventana" }, blur = true, ignore_alpha = 0.2 })
+-- Ventanas arrastrables (orden Angel 31 dic 2026: las pestanas
+-- estaban fijas en mosaico). Por defecto flotantes: se arrastran
+-- desde su barra o borde, y con ALT+arrastrar desde cualquier
+-- punto. En Ajustes > Personalizacion se puede volver a mosaico.
+-- El instalador queda en mosaico para que ocupe su pantalla, y un
+-- juego en pantalla completa sigue a pantalla completa.
+if not ventanas_mosaico then
+  hl.window_rule({ match = { class = ".*" }, float = true, center = true })
+  hl.window_rule({ match = { class = "^(calamares|Calamares)$" }, tile = true })
+end
 local M = "SUPER"
 hl.bind(M .. " + Q", hl.dsp.exec_cmd("kitty"))
 hl.bind(M .. " + C", hl.dsp.window.close())
@@ -63,6 +83,8 @@ for i = 1, 9 do
 end
 hl.bind(M .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(M .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.bind("ALT + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind("ALT + mouse:273", hl.dsp.window.resize(), { mouse = true })
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true, repeating = true })

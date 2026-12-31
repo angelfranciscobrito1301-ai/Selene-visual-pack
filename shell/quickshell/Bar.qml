@@ -6,8 +6,11 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 
-// Barra superior Selene v3.13: solo iconos, sin nombres ni numeros;
-// el dato completo va en tooltip al pasar el mouse (orden Angel 31 dic).
+// Barra superior Selene v3.16: personalizable desde Ajustes >
+// Personalizacion (iconos visibles, etiquetas con nombre/numero,
+// tamano, reloj 12/24 h) via Preferencias.qml, al instante.
+// Por defecto solo iconos, sin nombres ni numeros (orden Angel
+// 31 dic); el dato completo va en tooltip al pasar el mouse.
 // [logo Selene = menu de aplicaciones] workspaces | clima+reloj |
 // wifi, bluetooth, volumen, brillo, bateria, actualizaciones,
 // cortafuegos, ajustes, sesion. Wifi/bluetooth/volumen/brillo/
@@ -18,12 +21,13 @@ PanelWindow {
     // Superficie mas alta para que el tooltip bajo la barra no se
     // recorte; exclusiveZone conserva los 42 px de la barra y la
     // mascara solo abre la franja del tooltip al pasar el mouse.
-    implicitHeight: 88
-    exclusiveZone: 42
+    readonly property int altoZona: Math.round(42 * Preferencias.escalaBarra)
+    implicitHeight: altoZona + 46
+    exclusiveZone: altoZona
     mask: Region {
         x: 0; y: 0
         width: bar.width
-        height: bar.tooltipTexto !== "" ? 88 : 42
+        height: bar.tooltipTexto !== "" ? bar.altoZona + 46 : bar.altoZona
     }
     color: "transparent"
     property string tooltipTexto: ""
@@ -74,20 +78,34 @@ PanelWindow {
     component BotonBarra : Rectangle {
         id: btn
         property string etiqueta: ""
+        property string textoEtiqueta: ""
         property string tooltip: ""
         property bool activo: true
         signal pulsado()
         signal rueda(int direccion)
-        implicitWidth: 34
-        height: 28; radius: 9
+        implicitWidth: Math.round(34 * Preferencias.escalaBarra)
+            + (Preferencias.barraEtiquetas && textoEtiqueta !== ""
+               ? textoNombre.implicitWidth + 8 : 0)
+        height: Math.round(28 * Preferencias.escalaBarra); radius: 9
         color: ratonBtn.containsMouse ? Theme.acento2 : "transparent"
         border.color: Theme.borde; border.width: 1
-        Text {
-            id: textoBtn
+        Row {
             anchors.centerIn: parent
-            text: btn.etiqueta
-            color: btn.activo ? Theme.texto : Theme.textoSuave
-            font { family: Theme.fuente; pixelSize: 15 }
+            spacing: 5
+            Text {
+                text: btn.etiqueta
+                color: btn.activo ? Theme.texto : Theme.textoSuave
+                font { family: Theme.fuente
+                       pixelSize: Math.round(15 * Preferencias.escalaBarra) }
+            }
+            Text {
+                id: textoNombre
+                visible: Preferencias.barraEtiquetas && btn.textoEtiqueta !== ""
+                text: btn.textoEtiqueta
+                color: btn.activo ? Theme.texto : Theme.textoSuave
+                font { family: Theme.fuente
+                       pixelSize: Math.round(12 * Preferencias.escalaBarra) }
+            }
         }
         MouseArea {
             id: ratonBtn
@@ -106,7 +124,7 @@ PanelWindow {
 
     Rectangle {
         anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
-        height: 30
+        height: Math.round(30 * Preferencias.escalaBarra)
         anchors.margins: 6
         radius: Theme.radio
         color: Theme.panel
@@ -122,8 +140,9 @@ PanelWindow {
             // MENU PRINCIPAL: logo Selene en la esquina, como en las
             // distros. Clic abre/cierra el menu de aplicaciones.
             Rectangle {
+                visible: Preferencias.barraLogo
                 implicitWidth: filaMenu.implicitWidth + 16
-                height: 30; radius: 10
+                height: Math.round(30 * Preferencias.escalaBarra); radius: 10
                 color: ratonMenu.containsMouse ? Theme.acento2 : Theme.panelSolido
                 border.color: Theme.acento1; border.width: 1
                 Row {
@@ -150,6 +169,7 @@ PanelWindow {
             }
 
             Row {
+                visible: Preferencias.barraEscritorios
                 spacing: 6
                 Repeater {
                     model: Hyprland.workspaces
@@ -173,32 +193,49 @@ PanelWindow {
             }
 
             Item { Layout.fillWidth: true }
-            Clima {}
+            Item {
+                visible: Preferencias.barraClima
+                implicitWidth: climaBarra.implicitWidth
+                implicitHeight: climaBarra.implicitHeight
+                Clima { id: climaBarra }
+            }
             Text {
                 id: reloj
+                visible: Preferencias.barraReloj
                 color: Theme.texto
-                font.family: Theme.fuente; font.pixelSize: 13; font.bold: true
+                font.family: Theme.fuente
+                font.pixelSize: Math.round(13 * Preferencias.escalaBarra)
+                font.bold: true
                 Timer {
                     interval: 1000; running: true; repeat: true; triggeredOnStart: true
-                    onTriggered: reloj.text = Qt.formatDateTime(new Date(), "ddd dd MMM  hh:mm")
+                    onTriggered: reloj.text = Qt.formatDateTime(new Date(),
+                        Preferencias.reloj24h ? "ddd dd MMM  hh:mm"
+                                              : "ddd dd MMM  h:mm AP")
                 }
                 MouseArea { anchors.fill: parent; onClicked: bar.calendarioClicked() }
             }
             Item { Layout.fillWidth: true }
 
             BotonBarra {
+                visible: Preferencias.barraWifi
+                textoEtiqueta: bar.wifiTexto
                 etiqueta: bar.wifiActivo ? "󰖩" : "󰖪"
                 tooltip: bar.wifiActivo ? "Wi-Fi: " + bar.wifiTexto : "Wi-Fi sin conexión"
                 activo: bar.wifiActivo
                 onPulsado: bar.controlesClicked()
             }
             BotonBarra {
+                visible: Preferencias.barraBluetooth
+                textoEtiqueta: "BT"
                 etiqueta: bar.btActivo ? "󰂯" : "󰂲"
                 tooltip: bar.btActivo ? "Bluetooth activado" : "Bluetooth desactivado"
                 activo: bar.btActivo
                 onPulsado: bar.controlesClicked()
             }
             BotonBarra {
+                visible: Preferencias.barraVolumen
+                textoEtiqueta: sink && sink.audio
+                    ? Math.round(sink.audio.volume * 100) + "%" : ""
                 readonly property var sink: Pipewire.defaultAudioSink
                 etiqueta: sink && sink.audio && sink.audio.muted ? "󰖁" : "󰕾"
                 tooltip: sink && sink.audio
@@ -211,7 +248,8 @@ PanelWindow {
                         : "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%" + (direccion > 0 ? "+" : "-")])
             }
             BotonBarra {
-                visible: bar.brilloPct >= 0
+                visible: Preferencias.barraBrillo && bar.brilloPct >= 0
+                textoEtiqueta: bar.brilloPct + "%"
                 etiqueta: "󰃠"
                 tooltip: "Brillo " + bar.brilloPct + "%"
                 onPulsado: bar.controlesClicked()
@@ -222,28 +260,36 @@ PanelWindow {
             }
             BotonBarra {
                 readonly property var bat: UPower.displayDevice
-                visible: bat && bat.isPresent
+                visible: Preferencias.barraBateria && bat && bat.isPresent
+                textoEtiqueta: bat ? Math.round(bat.percentage * 100) + "%" : ""
                 etiqueta: "󰁹"
                 tooltip: bat ? "Batería " + Math.round(bat.percentage * 100) + "%" : "Batería"
                 onPulsado: bar.controlesClicked()
             }
             BotonBarra {
+                visible: Preferencias.barraActualizaciones
+                textoEtiqueta: "Actualizaciones"
                 etiqueta: "󰚰"
                 tooltip: "Actualizaciones"
                 onPulsado: bar.actualizacionesClicked()
             }
             BotonBarra {
+                visible: Preferencias.barraCortafuegos
+                textoEtiqueta: "Cortafuegos"
                 etiqueta: "󰒃"
                 tooltip: "Cortafuegos"
                 onPulsado: bar.cortafuegosClicked()
             }
             BotonBarra {
+                visible: Preferencias.barraAjustes
+                textoEtiqueta: "Ajustes"
                 etiqueta: "󰒓"
                 tooltip: "Ajustes"
                 onPulsado: bar.dashboardClicked()
             }
             Rectangle {
-                width: 32; height: 28; radius: 9
+                visible: Preferencias.barraSesion
+                width: 32; height: Math.round(28 * Preferencias.escalaBarra); radius: 9
                 color: ratonSesion.containsMouse ? Theme.acento2 : "transparent"
                 border.color: Theme.acento1; border.width: 1
                 Text {
@@ -268,7 +314,7 @@ PanelWindow {
     Rectangle {
         visible: bar.tooltipTexto !== ""
         x: Math.max(6, Math.min(bar.width - width - 6, bar.tooltipX - width / 2))
-        y: 44
+        y: bar.altoZona + 2
         width: textoTooltip.implicitWidth + 18; height: 28; radius: 9
         color: Theme.panelSolido; border.color: Theme.borde; border.width: 1
         Text {

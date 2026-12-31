@@ -51,7 +51,7 @@ PanelWindow {
         return "es"
     }
     readonly property var textos: ({
-        es: { titulo: "Ajustes", apariencia: "Apariencia", dock: "Dock y barra",
+        es: { titulo: "Ajustes", apariencia: "Apariencia", dock: "Personalización",
               red: "Red", sonido: "Sonido", pantalla: "Pantalla",
               energia: "Energía", teclado: "Teclado e idioma",
               juego: "Modo Juego", sistema: "Sistema", acerca: "Acerca de",
@@ -60,7 +60,19 @@ PanelWindow {
               dockPosicion: "Posición del dock (siempre lateral)",
               izquierda: "Izquierda", derecha: "Derecha",
               magnificacion: "Magnificación al pasar el mouse",
-              notaDock: "Se aplica con la actualización que trae esta pantalla.",
+              notaDock: "Barra y dock se aplican al instante. Ventanas, cristal y esquinas al recargar; las ventanas ya abiertas conservan su modo.",
+              barraSuperior: "Barra superior: iconos visibles",
+              barraEtiquetas: "Nombres y números junto al icono",
+              barraTamano: "Tamaño de la barra",
+              compacta: "Compacta", normal: "Normal", grande: "Grande",
+              reloj24: "Reloj de 24 horas",
+              ventanas: "Ventanas",
+              flotantes: "Flotantes (arrastrables)", mosaico: "Mosaico (fijas)",
+              notaVentanas: "Flotantes: arrastra desde la barra o el borde de la ventana, o con ALT + arrastrar desde cualquier punto. ALT + botón derecho redimensiona.",
+              redondez: "Esquinas redondeadas",
+              iconoLogo: "Logo / menú", iconoEscritorios: "Escritorios",
+              iconoClima: "Clima", iconoReloj: "Reloj",
+              iconoSesion: "Sesión",
               wifi: "Wi-Fi", buscando: "Buscando redes…", claveWifi: "Contraseña de ", escribeClave: "Escribe la contraseña", conectar: "Conectar", conectando: "Conectando…", conectadoA: "Conectado a ", errorWifi: "No se pudo conectar. Revisa la contraseña.",
               bluetooth: "Bluetooth",
               sinBt: "Sin dispositivos conocidos. Empareja uno nuevo desde Controles o la terminal: bluetoothctl",
@@ -85,7 +97,7 @@ PanelWindow {
               dashboardDesc: "Fecha, tema, widgets y sesión.",
               kernel: "Kernel", ram: "Memoria RAM", procesador: "Procesador",
               ramLibre: "disponible", noDisponible: "No disponible en este equipo" },
-        pt: { titulo: "Ajustes", apariencia: "Aparência", dock: "Dock e barra",
+        pt: { titulo: "Ajustes", apariencia: "Aparência", dock: "Personalização",
               red: "Rede", sonido: "Som", pantalla: "Tela",
               energia: "Energia", teclado: "Teclado e idioma",
               juego: "Modo Jogo", sistema: "Sistema", acerca: "Sobre",
@@ -94,7 +106,19 @@ PanelWindow {
               dockPosicion: "Posição do dock (sempre lateral)",
               izquierda: "Esquerda", derecha: "Direita",
               magnificacion: "Ampliação ao passar o mouse",
-              notaDock: "Aplica-se com a atualização que traz esta tela.",
+              notaDock: "Barra e dock aplicam na hora. Janelas, cristal e cantos ao recarregar; janelas já abertas mantêm o modo.",
+              barraSuperior: "Barra superior: ícones visíveis",
+              barraEtiquetas: "Nomes e números junto ao ícone",
+              barraTamano: "Tamanho da barra",
+              compacta: "Compacta", normal: "Normal", grande: "Grande",
+              reloj24: "Relógio de 24 horas",
+              ventanas: "Janelas",
+              flotantes: "Flutuantes (arrastáveis)", mosaico: "Mosaico (fixas)",
+              notaVentanas: "Flutuantes: arraste pela barra ou borda da janela, ou com ALT + arrastar de qualquer ponto. ALT + botão direito redimensiona.",
+              redondez: "Cantos arredondados",
+              iconoLogo: "Logo / menu", iconoEscritorios: "Áreas de trabalho",
+              iconoClima: "Clima", iconoReloj: "Relógio",
+              iconoSesion: "Sessão",
               wifi: "Wi-Fi", buscando: "Procurando redes…", claveWifi: "Senha de ", escribeClave: "Escreva a senha", conectar: "Conectar", conectando: "Conectando…", conectadoA: "Conectado a ", errorWifi: "Não foi possível conectar. Confira a senha.",
               bluetooth: "Bluetooth",
               sinBt: "Sem dispositivos conhecidos. Pareie um novo em Controles ou no terminal: bluetoothctl",
@@ -119,7 +143,7 @@ PanelWindow {
               dashboardDesc: "Data, tema, widgets e sessão.",
               kernel: "Kernel", ram: "Memória RAM", procesador: "Processador",
               ramLibre: "disponível", noDisponible: "Não disponível neste equipamento" },
-        en: { titulo: "Settings", apariencia: "Appearance", dock: "Dock and bar",
+        en: { titulo: "Settings", apariencia: "Appearance", dock: "Customization",
               red: "Network", sonido: "Sound", pantalla: "Display",
               energia: "Power", teclado: "Keyboard and language",
               juego: "Game Mode", sistema: "System", acerca: "About",
@@ -128,7 +152,19 @@ PanelWindow {
               dockPosicion: "Dock position (always on the side)",
               izquierda: "Left", derecha: "Right",
               magnificacion: "Magnify on hover",
-              notaDock: "Applies with the update that brings this screen.",
+              notaDock: "Bar and dock apply instantly. Windows, crystal and corners on reload; already open windows keep their mode.",
+              barraSuperior: "Top bar: visible icons",
+              barraEtiquetas: "Names and numbers next to the icon",
+              barraTamano: "Bar size",
+              compacta: "Compact", normal: "Normal", grande: "Large",
+              reloj24: "24-hour clock",
+              ventanas: "Windows",
+              flotantes: "Floating (draggable)", mosaico: "Tiling (fixed)",
+              notaVentanas: "Floating: drag from the window bar or edge, or ALT + drag from anywhere. ALT + right button resizes.",
+              redondez: "Rounded corners",
+              iconoLogo: "Logo / menu", iconoEscritorios: "Workspaces",
+              iconoClima: "Weather", iconoReloj: "Clock",
+              iconoSesion: "Session",
               wifi: "Wi-Fi", buscando: "Searching for networks…", claveWifi: "Password for ", escribeClave: "Type the password", conectar: "Connect", conectando: "Connecting…", conectadoA: "Connected to ", errorWifi: "Could not connect. Check the password.",
               bluetooth: "Bluetooth",
               sinBt: "No known devices. Pair a new one from Controls or the terminal: bluetoothctl",
@@ -184,6 +220,25 @@ PanelWindow {
     property string dockPosicion: "izquierda"
     property string fondoElegido: ""
     property string tecladoElegido: ""
+    // Personalizacion v3.16 (barra, ventanas, cristal, esquinas)
+    property bool barraLogo: true
+    property bool barraEscritorios: true
+    property bool barraClima: true
+    property bool barraReloj: true
+    property bool barraWifi: true
+    property bool barraBluetooth: true
+    property bool barraVolumen: true
+    property bool barraBrillo: true
+    property bool barraBateria: true
+    property bool barraActualizaciones: true
+    property bool barraCortafuegos: true
+    property bool barraAjustes: true
+    property bool barraSesion: true
+    property bool barraEtiquetas: false
+    property string barraTamano: "normal"
+    property bool reloj24h: true
+    property string ventanasModo: "flotante"
+    property int redondez: 14
 
     function guardar() {
         var datos = {
@@ -191,7 +246,26 @@ PanelWindow {
             dockPosicion: dockPosicion,
             fondo: fondoElegido,
             teclado: tecladoElegido,
-            idioma: idiomaPref
+            idioma: idiomaPref,
+            barraLogo: barraLogo,
+            barraEscritorios: barraEscritorios,
+            barraClima: barraClima,
+            barraReloj: barraReloj,
+            barraWifi: barraWifi,
+            barraBluetooth: barraBluetooth,
+            barraVolumen: barraVolumen,
+            barraBrillo: barraBrillo,
+            barraBateria: barraBateria,
+            barraActualizaciones: barraActualizaciones,
+            barraCortafuegos: barraCortafuegos,
+            barraAjustes: barraAjustes,
+            barraSesion: barraSesion,
+            barraEtiquetas: barraEtiquetas,
+            barraTamano: barraTamano,
+            reloj24h: reloj24h,
+            ventanasModo: ventanasModo,
+            cristal: cristalActivo,
+            redondez: redondez
         }
         Quickshell.execDetached(["bash", "-c",
             "mkdir -p \"$HOME/.config/selene\" && printf '%s' \"$1\" > \"$HOME/.config/selene/ajustes.json\"",
@@ -278,6 +352,19 @@ PanelWindow {
                             if (datos.fondo) ventana.fondoElegido = datos.fondo
                             if (datos.teclado) ventana.tecladoElegido = datos.teclado
                             if (datos.idioma) ventana.idiomaPref = datos.idioma
+                            var clavesBool = ["barraLogo", "barraEscritorios",
+                                "barraClima", "barraReloj", "barraWifi",
+                                "barraBluetooth", "barraVolumen", "barraBrillo",
+                                "barraBateria", "barraActualizaciones",
+                                "barraCortafuegos", "barraAjustes", "barraSesion",
+                                "barraEtiquetas", "reloj24h"]
+                            for (var clave of clavesBool)
+                                if (datos[clave] !== undefined)
+                                    ventana[clave] = datos[clave] === true
+                            if (datos.barraTamano) ventana.barraTamano = datos.barraTamano
+                            if (datos.ventanasModo) ventana.ventanasModo = datos.ventanasModo
+                            if (datos.redondez !== undefined)
+                                ventana.redondez = datos.redondez
                         } catch (e) { /* json invalido: se usan los valores por defecto */ }
                     }
                 }
@@ -375,6 +462,23 @@ PanelWindow {
             Behavior on x { NumberAnimation { duration: 140 } }
         }
         MouseArea { anchors.fill: parent; onClicked: inter.alternado() }
+    }
+
+    component FilaInterruptor : RowLayout {
+        property string etiqueta: ""
+        property bool encendido: false
+        signal alternado()
+        Layout.fillWidth: true
+        Text {
+            text: parent.etiqueta
+            color: Theme.texto
+            font { family: Theme.fuente; pixelSize: 13 }
+            Layout.fillWidth: true
+        }
+        Interruptor {
+            encendido: parent.encendido
+            onAlternado: parent.alternado()
+        }
     }
 
     component TituloSeccion : Text {
@@ -594,50 +698,192 @@ PanelWindow {
                             }
                             Interruptor {
                                 encendido: ventana.cristalActivo
-                                onAlternado: ventana.ejecutarYRefrescar(
-                                    "hyprctl eval 'hl.config({ decoration = { blur = { enabled = "
-                                    + (ventana.cristalActivo ? "false" : "true") + " } } })'")
+                                onAlternado: {
+                                    ventana.cristalActivo = !ventana.cristalActivo
+                                    ventana.guardar()
+                                    ventana.ejecutarYRefrescar(
+                                        "hyprctl eval 'hl.config({ decoration = { blur = { enabled = "
+                                        + (ventana.cristalActivo ? "true" : "false") + " } } })'")
+                                }
                             }
                         }
                         Item { Layout.fillHeight: true }
                     }
 
-                    // Dock y barra
-                    ColumnLayout {
-                        anchors.fill: parent; spacing: 12
+                    // Personalizacion: barra, dock, ventanas (v3.16)
+                    Flickable {
+                        anchors.fill: parent
                         visible: ventana.seccion === "dock"
-                        TituloSeccion { text: ventana.textos.dockPosicion }
-                        RowLayout {
-                            Layout.fillWidth: true; spacing: 8
-                            Opcion {
-                                etiqueta: ventana.textos.izquierda
-                                activa: ventana.dockPosicion === "izquierda"
-                                onElegida: { ventana.dockPosicion = "izquierda"; ventana.guardar() }
+                        contentHeight: columnaPers.implicitHeight
+                        clip: true
+                        ColumnLayout {
+                            id: columnaPers
+                            width: parent.width
+                            spacing: 10
+
+                            TituloSeccion { text: ventana.textos.barraSuperior }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.iconoLogo
+                                encendido: ventana.barraLogo
+                                onAlternado: { ventana.barraLogo = !ventana.barraLogo; ventana.guardar() }
                             }
-                            Opcion {
-                                etiqueta: ventana.textos.derecha
-                                activa: ventana.dockPosicion === "derecha"
-                                onElegida: { ventana.dockPosicion = "derecha"; ventana.guardar() }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.iconoEscritorios
+                                encendido: ventana.barraEscritorios
+                                onAlternado: { ventana.barraEscritorios = !ventana.barraEscritorios; ventana.guardar() }
                             }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                text: ventana.textos.magnificacion
-                                color: Theme.texto
-                                font { family: Theme.fuente; pixelSize: 13 }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.iconoClima
+                                encendido: ventana.barraClima
+                                onAlternado: { ventana.barraClima = !ventana.barraClima; ventana.guardar() }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.iconoReloj
+                                encendido: ventana.barraReloj
+                                onAlternado: { ventana.barraReloj = !ventana.barraReloj; ventana.guardar() }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.wifi
+                                encendido: ventana.barraWifi
+                                onAlternado: { ventana.barraWifi = !ventana.barraWifi; ventana.guardar() }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.bluetooth
+                                encendido: ventana.barraBluetooth
+                                onAlternado: { ventana.barraBluetooth = !ventana.barraBluetooth; ventana.guardar() }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.volumen
+                                encendido: ventana.barraVolumen
+                                onAlternado: { ventana.barraVolumen = !ventana.barraVolumen; ventana.guardar() }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.brillo
+                                encendido: ventana.barraBrillo
+                                onAlternado: { ventana.barraBrillo = !ventana.barraBrillo; ventana.guardar() }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.bateria
+                                encendido: ventana.barraBateria
+                                onAlternado: { ventana.barraBateria = !ventana.barraBateria; ventana.guardar() }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.actualizaciones
+                                encendido: ventana.barraActualizaciones
+                                onAlternado: { ventana.barraActualizaciones = !ventana.barraActualizaciones; ventana.guardar() }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.cortafuegos
+                                encendido: ventana.barraCortafuegos
+                                onAlternado: { ventana.barraCortafuegos = !ventana.barraCortafuegos; ventana.guardar() }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.titulo
+                                encendido: ventana.barraAjustes
+                                onAlternado: { ventana.barraAjustes = !ventana.barraAjustes; ventana.guardar() }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.iconoSesion
+                                encendido: ventana.barraSesion
+                                onAlternado: { ventana.barraSesion = !ventana.barraSesion; ventana.guardar() }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.barraEtiquetas
+                                encendido: ventana.barraEtiquetas
+                                onAlternado: { ventana.barraEtiquetas = !ventana.barraEtiquetas; ventana.guardar() }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.reloj24
+                                encendido: ventana.reloj24h
+                                onAlternado: { ventana.reloj24h = !ventana.reloj24h; ventana.guardar() }
+                            }
+                            TituloSeccion { text: ventana.textos.barraTamano }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Opcion {
+                                    etiqueta: ventana.textos.compacta
+                                    activa: ventana.barraTamano === "compacta"
+                                    onElegida: { ventana.barraTamano = "compacta"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.normal
+                                    activa: ventana.barraTamano === "normal"
+                                    onElegida: { ventana.barraTamano = "normal"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.grande
+                                    activa: ventana.barraTamano === "grande"
+                                    onElegida: { ventana.barraTamano = "grande"; ventana.guardar() }
+                                }
+                            }
+
+                            TituloSeccion { text: ventana.textos.ventanas }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Opcion {
+                                    etiqueta: ventana.textos.flotantes
+                                    activa: ventana.ventanasModo === "flotante"
+                                    onElegida: {
+                                        ventana.ventanasModo = "flotante"
+                                        ventana.guardar()
+                                        ventana.ejecutarYRefrescar("hyprctl reload")
+                                    }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.mosaico
+                                    activa: ventana.ventanasModo === "mosaico"
+                                    onElegida: {
+                                        ventana.ventanasModo = "mosaico"
+                                        ventana.guardar()
+                                        ventana.ejecutarYRefrescar("hyprctl reload")
+                                    }
+                                }
+                            }
+                            Nota { text: ventana.textos.notaVentanas }
+                            RowLayout {
                                 Layout.fillWidth: true
+                                Text {
+                                    text: ventana.textos.redondez + ": " + ventana.redondez
+                                    color: Theme.texto
+                                    font { family: Theme.fuente; pixelSize: 13 }
+                                    Layout.fillWidth: true
+                                }
                             }
-                            Interruptor {
+                            Deslizador {
+                                valor: Math.round(ventana.redondez * 100 / 28)
+                                onFijado: pct => {
+                                    ventana.redondez = Math.round(pct * 28 / 100)
+                                    ventana.guardar()
+                                    ventana.ejecutarYRefrescar(
+                                        "hyprctl eval 'hl.config({ decoration = { rounding = "
+                                        + ventana.redondez + " } })'")
+                                }
+                            }
+
+                            TituloSeccion { text: ventana.textos.dockPosicion }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Opcion {
+                                    etiqueta: ventana.textos.izquierda
+                                    activa: ventana.dockPosicion === "izquierda"
+                                    onElegida: { ventana.dockPosicion = "izquierda"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.derecha
+                                    activa: ventana.dockPosicion === "derecha"
+                                    onElegida: { ventana.dockPosicion = "derecha"; ventana.guardar() }
+                                }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.magnificacion
                                 encendido: ventana.dockMagnificacion
                                 onAlternado: {
                                     ventana.dockMagnificacion = !ventana.dockMagnificacion
                                     ventana.guardar()
                                 }
                             }
+                            Nota { text: ventana.textos.notaDock }
                         }
-                        Nota { text: ventana.textos.notaDock }
-                        Item { Layout.fillHeight: true }
                     }
 
                     // Red
