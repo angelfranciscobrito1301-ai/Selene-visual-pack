@@ -3,7 +3,9 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 
-// Dock lateral Selene v3.16: posicion izquierda/derecha y
+// Dock lateral Selene v3.18: ventanas abiertas/minimizadas con
+// indicador y clic para restaurar/enfocar (Angel tuvo que instalar
+// Plank porque el dock no las mostraba). Posicion izquierda/derecha y
 // magnificacion personalizables en Ajustes > Personalizacion
 // (Preferencias.qml, se aplica al instante). Siempre lateral,
 // nunca inferior. Ligero: solo reacciona al mouse.
@@ -46,19 +48,89 @@ PanelWindow {
     property var apps: {
         var lista = [
             { icono: "", logo: true, etiqueta: "Menú de aplicaciones", accion: "menu" },
-            { icono: "firefox", etiqueta: "Firefox", cmd: "firefox" },
-            { icono: "thunar", etiqueta: "Archivos", cmd: "thunar" },
-            { icono: "kitty", etiqueta: "Terminal", cmd: "kitty" },
-            { icono: "steam", etiqueta: "Steam", cmd: "steam" },
-            { icono: "org.kde.discover", etiqueta: "Tienda Selene", accion: "tienda" },
+            { icono: "firefox", clase: "firefox", etiqueta: "Firefox", cmd: "firefox" },
+            { icono: "thunar", clase: "thunar", etiqueta: "Archivos", cmd: "thunar" },
+            { icono: "kitty", clase: "kitty", etiqueta: "Terminal", cmd: "kitty" },
+            { icono: "steam", clase: "steam", etiqueta: "Steam", cmd: "steam" },
+            { icono: "org.kde.discover", clase: "org.kde.discover", etiqueta: "Tienda Selene", accion: "tienda" },
             { icono: "selene-guia", etiqueta: "Guía de comandos", cmd: "xdg-open ~/.config/selene/guia-comandos.html" },
-            { icono: "gparted", etiqueta: "Discos (formatear)", cmd: "pkexec gparted" },
-            { icono: "systemsettings", etiqueta: "Ajustes", accion: "ajustes" }
+            { icono: "gparted", clase: "gparted", etiqueta: "Discos (formatear)", cmd: "pkexec gparted" },
+            { icono: "systemsettings", clase: "systemsettings", etiqueta: "Ajustes", accion: "ajustes" }
         ]
         if (dock.esLive)
             lista.splice(1, 0, { icono: "selene-bienvenida", etiqueta: "Instalar Selene OS", cmd: "selene-instalador" })
         return lista
     }
+
+    // Ventanas abiertas (hyprctl clients). Minimizada = en
+    // special:minimizadas (asi minimiza BotonesVentana).
+    property var clientes: []
+    Process {
+        id: procClientes
+        command: ["hyprctl", "clients", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { dock.clientes = JSON.parse(text) } catch (e) { dock.clientes = [] }
+            }
+        }
+    }
+    Timer {
+        interval: 900; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: if (!procClientes.running) procClientes.running = true
+    }
+    function infoVentana(clase) {
+        var r = { abierta: false, minimizada: false, address: "", titulo: "", cuenta: 0 }
+        if (!clase) return r
+        for (var i = 0; i < dock.clientes.length; i++) {
+            var c = dock.clientes[i]
+            if ((c.class || "").toLowerCase() !== clase.toLowerCase()) continue
+            r.cuenta++
+            var min = c.workspace && c.workspace.name === "special:minimizadas"
+            if (!r.abierta || (r.minimizada && !min)) {
+                r.address = c.address; r.titulo = c.title || ""; r.minimizada = !!min
+            }
+            r.abierta = true
+        }
+        return r
+    }
+    // Fijas con estado + abiertas no fijas al final (como Plank).
+    property var entradas: {
+        var lista = []
+        var fijas = {}
+        for (var i = 0; i < dock.apps.length; i++) {
+            var a = dock.apps[i]
+            var e = { icono: a.icono, logo: !!a.logo, etiqueta: a.etiqueta,
+                      accion: a.accion || "", cmd: a.cmd || "", clase: a.clase || "" }
+            var info = dock.infoVentana(e.clase)
+            e.abierta = info.abierta; e.minimizada = info.minimizada
+            e.address = info.address; e.titulo = info.titulo; e.cuenta = info.cuenta
+            e.esExtra = false
+            if (e.clase) fijas[e.clase.toLowerCase()] = true
+            lista.push(e)
+        }
+        var vistas = {}
+        for (var j = 0; j < dock.clientes.length; j++) {
+            var c = dock.clientes[j]
+            var clase = c.class || ""
+            if (!clase || fijas[clase.toLowerCase()] || vistas[clase.toLowerCase()]) continue
+            vistas[clase.toLowerCase()] = true
+            var inf = dock.infoVentana(clase)
+            lista.push({ icono: clase.toLowerCase(), logo: false,
+                etiqueta: inf.titulo || clase, accion: "", cmd: "", clase: clase,
+                abierta: true, minimizada: inf.minimizada, address: inf.address,
+                titulo: inf.titulo, cuenta: inf.cuenta, esExtra: true })
+        }
+        return lista
+    }
+    function restaurar(address, minimizada) {
+        Quickshell.execDetached(["bash", "-c",
+            'addr="$1"; if [ "$2" = 1 ]; then ' +
+            'ws=$(hyprctl activeworkspace -j | sed -n \'s/.*"id": *\([-0-9]*\).*/\1/p\' | head -1); ' +
+            '[ -n "$ws" ] && hyprctl dispatch "hl.dsp.window.move({ workspace = $ws, window = \\"address:$addr\\" })"; fi; ' +
+            'hyprctl dispatch "hl.dsp.focus({ window = \\"address:$addr\\" })"',
+            "selene-dock", address, minimizada ? "1" : "0"])
+    }
+
 
     Rectangle {
         anchors.left: dock.aLaDerecha ? undefined : parent.left
@@ -78,7 +150,7 @@ PanelWindow {
             spacing: 10
 
             Repeater {
-                model: dock.apps
+                model: dock.entradas
                 Item {
                     required property var modelData
                     required property int index
@@ -105,15 +177,25 @@ PanelWindow {
                             sourceClipRect: modelData.logo ? Qt.rect(90, 95, 330, 220) : Qt.rect(0, 0, 0, 0)
                             fillMode: Image.PreserveAspectFit
                             smooth: true
+                            opacity: modelData.minimizada ? 0.45 : 1.0
                         }
                         // Respaldo visible si el icono no carga: inicial
                         Text {
                             anchors.centerIn: parent
                             visible: iconoDock.status !== Image.Ready
-                            text: modelData.etiqueta.charAt(0)
+                            text: modelData.etiqueta + (modelData.minimizada ? " (minimizada)" : "") + (modelData.cuenta > 1 ? " ×" + modelData.cuenta : "").charAt(0)
                             color: Theme.texto
                             font { family: Theme.fuente; pixelSize: 18; bold: true }
                         }
+                    }
+                    // Indicador: ventana abierta (punto) / minimizada (anillo)
+                    Rectangle {
+                        visible: !!modelData.abierta
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom; anchors.bottomMargin: -2
+                        width: 6; height: 6; radius: 3
+                        color: modelData.minimizada ? "transparent" : Theme.acento1
+                        border.color: Theme.acento1; border.width: 1
                     }
                     Rectangle {
                         visible: dock.hover === index
@@ -127,7 +209,7 @@ PanelWindow {
                         Text {
                             id: etiqueta
                             anchors.centerIn: parent
-                            text: modelData.etiqueta
+                            text: modelData.etiqueta + (modelData.minimizada ? " (minimizada)" : "") + (modelData.cuenta > 1 ? " ×" + modelData.cuenta : "")
                             color: Theme.texto
                             font.family: Theme.fuente; font.pixelSize: 12
                         }
@@ -138,7 +220,9 @@ PanelWindow {
                         onEntered: dock.hover = index
                         onExited: if (dock.hover === index) dock.hover = -1
                         onClicked: {
-                            if (modelData.accion === "menu") dock.menuClicked()
+                            if (modelData.abierta && modelData.address)
+                                dock.restaurar(modelData.address, modelData.minimizada)
+                            else if (modelData.accion === "menu") dock.menuClicked()
                             else if (modelData.accion === "tienda") dock.tiendaClicked()
                             else if (modelData.accion === "ajustes") dock.ajustesClicked()
                             else proc.exec(["bash", "-c", modelData.cmd])
