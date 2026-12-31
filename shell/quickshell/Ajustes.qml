@@ -114,6 +114,14 @@ PanelWindow {
               btEmparejando: "Emparejando y conectando ", btDesconectando: "Desconectando ",
               btError: "No se pudo conectar. Acerca el dispositivo, ponlo en modo emparejamiento y toca de nuevo.",
               volumen: "Volumen", salida: "Salida de sonido",
+              driversAudio: "Drivers de audio", probarSonido: "Probar sonido",
+              repararAudio: "Reparar audio (reiniciar PipeWire)",
+              instalarDrivers: "Instalar drivers faltantes",
+              instalandoDrivers: "Instalando drivers… acepta la contraseña si la pide.",
+              driversOk: "Drivers instalados. Reinicia la PC para que el firmware nuevo cargue.",
+              driversError: "No se pudieron instalar. Revisa la conexión a internet y toca de nuevo.",
+              notaAudio: "PipeWire, WirePlumber y ALSA vienen en Selene. Si no se escucha, prueba el sonido, elige la salida correcta y repara el audio.",
+              audioActivo: "activo", audioInactivo: "no activo", falta: "falta",
               brillo: "Brillo", escala: "Escala de pantalla",
               resolucionAuto: "Resolución automática (recomendada)",
               bateria: "Batería", perfil: "Perfil de energía",
@@ -191,6 +199,14 @@ PanelWindow {
               btEmparejando: "Pareando e conectando ", btDesconectando: "Desconectando ",
               btError: "Nao foi possivel conectar. Aproxime o dispositivo, ponha em modo de pareamento e toque de novo.",
               volumen: "Volume", salida: "Saída de som",
+              driversAudio: "Drivers de áudio", probarSonido: "Testar som",
+              repararAudio: "Reparar áudio (reiniciar PipeWire)",
+              instalarDrivers: "Instalar drivers faltantes",
+              instalandoDrivers: "Instalando drivers… aceite a senha se pedir.",
+              driversOk: "Drivers instalados. Reinicie o PC para o firmware novo carregar.",
+              driversError: "Não foi possível instalar. Confira a internet e toque de novo.",
+              notaAudio: "PipeWire, WirePlumber e ALSA vêm no Selene. Se não ouvir, teste o som, escolha a saída certa e repare o áudio.",
+              audioActivo: "ativo", audioInactivo: "não ativo", falta: "falta",
               brillo: "Brilho", escala: "Escala da tela",
               resolucionAuto: "Resolução automática (recomendada)",
               bateria: "Bateria", perfil: "Perfil de energia",
@@ -268,6 +284,14 @@ PanelWindow {
               btEmparejando: "Pairing and connecting ", btDesconectando: "Disconnecting ",
               btError: "Could not connect. Bring the device closer, put it in pairing mode and tap again.",
               volumen: "Volume", salida: "Sound output",
+              driversAudio: "Audio drivers", probarSonido: "Test sound",
+              repararAudio: "Repair audio (restart PipeWire)",
+              instalarDrivers: "Install missing drivers",
+              instalandoDrivers: "Installing drivers… accept the password prompt if asked.",
+              driversOk: "Drivers installed. Restart the PC so the new firmware loads.",
+              driversError: "Could not install. Check your internet connection and tap again.",
+              notaAudio: "PipeWire, WirePlumber and ALSA ship with Selene. If you hear nothing, test the sound, pick the right output and repair audio.",
+              audioActivo: "active", audioInactivo: "not active", falta: "missing",
               brillo: "Brightness", escala: "Display scale",
               resolucionAuto: "Automatic resolution (recommended)",
               bateria: "Battery", perfil: "Power profile",
@@ -324,6 +348,9 @@ PanelWindow {
     property int volumen: -1
     property bool silencio: false
     property var salidas: []
+    property string estadoAudio: ""
+    property string audioInfo: ""
+    property bool instalandoDrivers: false
     property int brillo: -1
     property string monitorInfo: ""
     property string bateria: ""
@@ -484,6 +511,7 @@ PanelWindow {
             "echo \"$linea\" | grep -q '\\*' && act=1; " +
             "nombre=$(echo \"$linea\" | sed -E 's/.*[0-9]+\\. //; s/ *\\[vol:.*//'); " +
             "echo \"SINK|$id|$act|$nombre\"; done; " +
+            "echo \"AUDIO|$(systemctl --user is-active pipewire 2>/dev/null)|$(systemctl --user is-active wireplumber 2>/dev/null)|$(systemctl --user is-active pipewire-pulse 2>/dev/null)|$(command -v alsamixer >/dev/null && echo 1 || echo 0)|$([ -d /usr/lib/firmware/intel/sof ] && echo 1 || echo 0)|$([ -f /usr/lib/alsa-lib/libasound_module_pcm_pipewire.so ] && echo 1 || echo 0)\"; " +
             "echo \"BRILLO|$(brightnessctl -m 2>/dev/null | awk -F, '{gsub(/%/,\"\",$4); print $4}')\"; " +
             "echo \"MONITOR|$(hyprctl monitors 2>/dev/null | grep -m1 -E '^[[:space:]]*[0-9]+x[0-9]+@' | sed 's/^ *//')\"; " +
             "b=$(upower -e 2>/dev/null | grep -i BAT | head -1); " +
@@ -523,6 +551,16 @@ PanelWindow {
                         ventana.silencio = p[2] === "1"
                     }
                     else if (p[0] === "SINK") salidasNuevas.push({ id: p[1], activa: p[2] === "1", nombre: p[3] || p[1] })
+                    else if (p[0] === "AUDIO") {
+                        var t = ventana.textos
+                        ventana.audioInfo =
+                            "PipeWire: " + (p[1] === "active" ? t.audioActivo : t.audioInactivo)
+                            + " · WirePlumber: " + (p[2] === "active" ? t.audioActivo : t.audioInactivo)
+                            + " · Pulse: " + (p[3] === "active" ? t.audioActivo : t.audioInactivo)
+                            + "\nALSA utils: " + (p[4] === "1" ? "OK" : t.falta)
+                            + " · SOF firmware: " + (p[5] === "1" ? "OK" : t.falta)
+                            + " · PipeWire-ALSA: " + (p[6] === "1" ? "OK" : t.falta)
+                    }
                     else if (p[0] === "BRILLO") ventana.brillo = parseInt(p[1]) || -1
                     else if (p[0] === "MONITOR") ventana.monitorInfo = (p[1] || "").trim()
                     else if (p[0] === "BAT") ventana.bateria = (p[1] || "").trim()
@@ -700,6 +738,42 @@ PanelWindow {
             "bluetoothctl info \"$mac\" 2>/dev/null | grep -q 'Connected: yes' && echo OK || echo ERROR",
             "selene-bt", disp.mac, disp.conectado ? "desconectar" : "conectar"]
         conectorBt.running = true
+    }
+
+    // Audio (v3.27): drivers verificados en la ISO v39h: PipeWire,
+    // WirePlumber, pipewire-pulse, ALSA y linux-firmware vienen;
+    // faltaban alsa-utils, sof-firmware y pipewire-alsa. Se instalan
+    // por boton con pkexec (agente polkit ya en la ISO), sin terminal.
+    Process {
+        id: instaladorDrivers
+        command: ["bash", "-c",
+            "pkexec pacman -S --needed --noconfirm alsa-utils sof-firmware pipewire-alsa >/dev/null 2>&1 && echo OK || echo ERROR"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                ventana.instalandoDrivers = false
+                ventana.estadoAudio = text.includes("OK")
+                    ? ventana.textos.driversOk : ventana.textos.driversError
+                ventana.refrescar()
+            }
+        }
+    }
+    function instalarDriversAudio() {
+        if (instaladorDrivers.running) return
+        instalandoDrivers = true
+        estadoAudio = textos.instalandoDrivers
+        instaladorDrivers.running = true
+    }
+    function probarSonido() {
+        ejecutarYRefrescar(
+            "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; " +
+            "f=/usr/share/sounds/freedesktop/stereo/audio-test-signal.oga; " +
+            "[ -f \"$f\" ] || f=/usr/share/sounds/freedesktop/stereo/bell.oga; " +
+            "paplay \"$f\" 2>/dev/null || pw-play \"$f\" 2>/dev/null; true")
+    }
+    function repararAudio() {
+        ejecutarYRefrescar(
+            "systemctl --user restart pipewire wireplumber pipewire-pulse; " +
+            "sleep 2; wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; true")
     }
 
     // ---- Componentes reutilizados de Controles.qml ----
@@ -1845,6 +1919,33 @@ PanelWindow {
                         Nota {
                             visible: ventana.salidas.length === 0
                             text: ventana.textos.noDisponible
+                        }
+                        TituloSeccion { text: ventana.textos.driversAudio }
+                        Nota {
+                            visible: ventana.audioInfo !== ""
+                            text: ventana.audioInfo
+                        }
+                        Nota { text: ventana.textos.notaAudio }
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 8
+                            Opcion {
+                                etiqueta: ventana.textos.probarSonido
+                                onElegida: ventana.probarSonido()
+                            }
+                            Opcion {
+                                etiqueta: ventana.textos.repararAudio
+                                onElegida: ventana.repararAudio()
+                            }
+                        }
+                        Opcion {
+                            etiqueta: ventana.instalandoDrivers
+                                ? ventana.textos.instalandoDrivers
+                                : ventana.textos.instalarDrivers
+                            onElegida: ventana.instalarDriversAudio()
+                        }
+                        Nota {
+                            visible: ventana.estadoAudio !== ""
+                            text: ventana.estadoAudio
                         }
                         Item { Layout.fillHeight: true }
                     }
