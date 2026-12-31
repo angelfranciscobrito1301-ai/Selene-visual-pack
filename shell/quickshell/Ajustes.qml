@@ -75,7 +75,14 @@ PanelWindow {
               iconoSesion: "Sesión",
               wifi: "Wi-Fi", buscando: "Buscando redes…", claveWifi: "Contraseña de ", escribeClave: "Escribe la contraseña", conectar: "Conectar", conectando: "Conectando…", conectadoA: "Conectado a ", errorWifi: "No se pudo conectar. Revisa la contraseña.",
               bluetooth: "Bluetooth",
-              sinBt: "Sin dispositivos conocidos. Empareja uno nuevo desde Controles o la terminal: bluetoothctl",
+              sinBt: "Sin dispositivos todavia. Toca Buscar dispositivos y pon el tuyo en modo emparejamiento.",
+              buscarBt: "Buscar dispositivos", buscandoBt: "Buscando dispositivos… pon el tuyo en modo emparejamiento.",
+              btToca: "Toca un dispositivo para emparejarlo y conectarlo.",
+              btNoEncontrado: "No se encontro ningun dispositivo. Ponlo en modo emparejamiento y busca de nuevo.",
+              btConectado: "Conectado · tocar desconecta", btEmparejado: "Emparejado · tocar conecta",
+              btNuevo: "Tocar empareja y conecta", btDesconectadoDe: "Desconectado de ",
+              btEmparejando: "Emparejando y conectando ", btDesconectando: "Desconectando ",
+              btError: "No se pudo conectar. Acerca el dispositivo, ponlo en modo emparejamiento y toca de nuevo.",
               volumen: "Volumen", salida: "Salida de sonido",
               brillo: "Brillo", escala: "Escala de pantalla",
               resolucionAuto: "Resolución automática (recomendada)",
@@ -121,7 +128,14 @@ PanelWindow {
               iconoSesion: "Sessão",
               wifi: "Wi-Fi", buscando: "Procurando redes…", claveWifi: "Senha de ", escribeClave: "Escreva a senha", conectar: "Conectar", conectando: "Conectando…", conectadoA: "Conectado a ", errorWifi: "Não foi possível conectar. Confira a senha.",
               bluetooth: "Bluetooth",
-              sinBt: "Sem dispositivos conhecidos. Pareie um novo em Controles ou no terminal: bluetoothctl",
+              sinBt: "Sem dispositivos ainda. Toque em Buscar dispositivos e ponha o seu em modo de pareamento.",
+              buscarBt: "Buscar dispositivos", buscandoBt: "Buscando dispositivos… ponha o seu em modo de pareamento.",
+              btToca: "Toque em um dispositivo para parear e conectar.",
+              btNoEncontrado: "Nenhum dispositivo encontrado. Ponha em modo de pareamento e busque de novo.",
+              btConectado: "Conectado · tocar desconecta", btEmparejado: "Pareado · tocar conecta",
+              btNuevo: "Tocar pareia e conecta", btDesconectadoDe: "Desconectado de ",
+              btEmparejando: "Pareando e conectando ", btDesconectando: "Desconectando ",
+              btError: "Nao foi possivel conectar. Aproxime o dispositivo, ponha em modo de pareamento e toque de novo.",
               volumen: "Volume", salida: "Saída de som",
               brillo: "Brilho", escala: "Escala da tela",
               resolucionAuto: "Resolução automática (recomendada)",
@@ -167,7 +181,14 @@ PanelWindow {
               iconoSesion: "Session",
               wifi: "Wi-Fi", buscando: "Searching for networks…", claveWifi: "Password for ", escribeClave: "Type the password", conectar: "Connect", conectando: "Connecting…", conectadoA: "Connected to ", errorWifi: "Could not connect. Check the password.",
               bluetooth: "Bluetooth",
-              sinBt: "No known devices. Pair a new one from Controls or the terminal: bluetoothctl",
+              sinBt: "No devices yet. Tap Search devices and put yours in pairing mode.",
+              buscarBt: "Search devices", buscandoBt: "Searching for devices… put yours in pairing mode.",
+              btToca: "Tap a device to pair and connect it.",
+              btNoEncontrado: "No device found. Put it in pairing mode and search again.",
+              btConectado: "Connected · tap disconnects", btEmparejado: "Paired · tap connects",
+              btNuevo: "Tap pairs and connects", btDesconectadoDe: "Disconnected from ",
+              btEmparejando: "Pairing and connecting ", btDesconectando: "Disconnecting ",
+              btError: "Could not connect. Bring the device closer, put it in pairing mode and tap again.",
               volumen: "Volume", salida: "Sound output",
               brillo: "Brightness", escala: "Display scale",
               resolucionAuto: "Automatic resolution (recommended)",
@@ -208,6 +229,9 @@ PanelWindow {
     property bool conectandoWifi: false
     property bool btEncendido: false
     property var dispositivosBt: []
+    property string estadoBt: ""
+    property bool buscandoBt: false
+    property string btEnCurso: ""   // MAC en curso, "" si libre
     property bool modoJuego: false
     property string tecladoActivo: ""
     property string kernel: ""
@@ -305,7 +329,11 @@ PanelWindow {
             "echo \"WIFI|$(nmcli radio wifi 2>/dev/null)\"; " +
             "nmcli -t -f IN-USE,SSID,SIGNAL dev wifi list 2>/dev/null | head -6 | while IFS=: read -r u s g; do [ -n \"$s\" ] && echo \"RED|$u|$s|$g\"; done; " +
             "echo \"BT|$(bluetoothctl show 2>/dev/null | awk '/Powered:/{print $2}')\"; " +
-            "bluetoothctl devices 2>/dev/null | head -5 | while read -r _ mac nombre; do echo \"BTDEV|$mac|$nombre\"; done; " +
+            "bluetoothctl devices 2>/dev/null | head -10 | while read -r _ mac nombre; do " +
+            "info=$(bluetoothctl info \"$mac\" 2>/dev/null); " +
+            "emp=$(echo \"$info\" | awk '/Paired:/{print $2}'); " +
+            "con=$(echo \"$info\" | awk '/Connected:/{print $2}'); " +
+            "echo \"BTDEV|$mac|$nombre|${emp:-no}|${con:-no}\"; done; " +
             "echo \"JUEGO|$([ -f \"${XDG_RUNTIME_DIR:-/tmp}/selene-modo-juego\" ] && echo 1 || echo 0)\"; " +
             "echo \"TECLADO|$(hyprctl devices 2>/dev/null | grep -m1 'active keymap' | cut -d: -f2- | sed 's/^ //')\"; " +
             "echo \"KERNEL|$(uname -r)\"; " +
@@ -333,7 +361,8 @@ PanelWindow {
                     else if (p[0] === "WIFI") ventana.wifiEncendido = (p[1] || "").includes("enabled")
                     else if (p[0] === "RED") redesNuevas.push({ activa: p[1] === "*", ssid: p[2], senal: p[3] })
                     else if (p[0] === "BT") ventana.btEncendido = p[1] === "yes"
-                    else if (p[0] === "BTDEV") btNuevos.push({ mac: p[1], nombre: p[2] || p[1] })
+                    else if (p[0] === "BTDEV") btNuevos.push({ mac: p[1], nombre: p[2] || p[1],
+                        emparejado: p[3] === "yes", conectado: p[4] === "yes" })
                     else if (p[0] === "JUEGO") ventana.modoJuego = p[1] === "1"
                     else if (p[0] === "TECLADO") ventana.tecladoActivo = (p[1] || "").trim()
                     else if (p[0] === "KERNEL") ventana.kernel = (p[1] || "").trim()
@@ -414,6 +443,72 @@ PanelWindow {
             "buscar; [ -n \"$perfil\" ] && fijar \"$perfil\"; echo OK; fi",
             "selene-wifi", redSeleccionada, clave]
         conectorWifi.running = true
+    }
+
+    // Bluetooth solo desde esta pantalla (31 dic 2026): buscar,
+    // emparejar, confiar y conectar sin terminal. Igual que Controles.
+    Process {
+        id: buscadorBt
+        command: ["bash", "-c",
+            "bluetoothctl power on >/dev/null 2>&1; " +
+            "bluetoothctl --timeout 15 scan on >/dev/null 2>&1; echo FIN"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                ventana.buscandoBt = false
+                if (ventana.estadoBt === ventana.textos.buscandoBt)
+                    ventana.estadoBt = ventana.dispositivosBt.length === 0
+                        ? ventana.textos.btNoEncontrado
+                        : ventana.textos.btToca
+                ventana.refrescar()
+            }
+        }
+    }
+    function buscarBt() {
+        if (buscadorBt.running) return
+        buscandoBt = true
+        estadoBt = textos.buscandoBt
+        buscadorBt.running = true
+        refrescoRapido.restart()
+    }
+    Process {
+        id: conectorBt
+        property string nombre: ""
+        property bool desconectando: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var ok = text.includes("OK")
+                ventana.estadoBt = ok
+                    ? (conectorBt.desconectando
+                        ? ventana.textos.btDesconectadoDe + conectorBt.nombre
+                        : ventana.textos.conectadoA + conectorBt.nombre)
+                    : ventana.textos.btError
+                ventana.btEnCurso = ""
+                ventana.refrescar()
+            }
+        }
+    }
+    function tocarBt(disp) {
+        if (conectorBt.running) return
+        btEnCurso = disp.mac
+        conectorBt.nombre = disp.nombre
+        conectorBt.desconectando = disp.conectado
+        estadoBt = (disp.conectado
+            ? textos.btDesconectando : textos.btEmparejando) + disp.nombre + "…"
+        conectorBt.command = ["bash", "-c",
+            "mac=\"$1\"; accion=\"$2\"; " +
+            "bluetoothctl power on >/dev/null 2>&1; " +
+            "if [ \"$accion\" = desconectar ]; then " +
+            "bluetoothctl disconnect \"$mac\" >/dev/null 2>&1; " +
+            "bluetoothctl info \"$mac\" 2>/dev/null | grep -q 'Connected: yes' && echo ERROR || echo OK; exit 0; fi; " +
+            "if ! bluetoothctl info \"$mac\" 2>/dev/null | grep -q 'Paired: yes'; then " +
+            "timeout 35 bluetoothctl --agent NoInputNoOutput pair \"$mac\" >/dev/null 2>&1; fi; " +
+            "bluetoothctl trust \"$mac\" >/dev/null 2>&1; " +
+            "timeout 20 bluetoothctl connect \"$mac\" >/dev/null 2>&1; " +
+            "if ! bluetoothctl info \"$mac\" 2>/dev/null | grep -q 'Connected: yes'; then " +
+            "sleep 2; timeout 20 bluetoothctl connect \"$mac\" >/dev/null 2>&1; fi; " +
+            "bluetoothctl info \"$mac\" 2>/dev/null | grep -q 'Connected: yes' && echo OK || echo ERROR",
+            "selene-bt", disp.mac, disp.conectado ? "desconectar" : "conectar"]
+        conectorBt.running = true
     }
 
     // ---- Componentes reutilizados de Controles.qml ----
@@ -1017,31 +1112,65 @@ PanelWindow {
                                     "bluetoothctl power " + (ventana.btEncendido ? "off" : "on"))
                             }
                         }
+                        Rectangle {
+                            visible: ventana.btEncendido
+                            Layout.fillWidth: true; height: 38; radius: 10
+                            color: ventana.buscandoBt ? Theme.borde : Theme.acento2
+                            Text {
+                                anchors.centerIn: parent
+                                text: ventana.buscandoBt
+                                      ? ventana.textos.buscandoBt.split("…")[0] + "…"
+                                      : ventana.textos.buscarBt
+                                color: Theme.texto
+                                font { family: Theme.fuente; pixelSize: 12; bold: true }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !ventana.buscandoBt
+                                onClicked: ventana.buscarBt()
+                            }
+                        }
                         Repeater {
                             model: ventana.btEncendido ? ventana.dispositivosBt : []
                             Rectangle {
                                 required property var modelData
-                                Layout.fillWidth: true; height: 36; radius: 10
+                                Layout.fillWidth: true; height: 40; radius: 10
                                 color: ratonBt.containsMouse ? Theme.borde : "transparent"
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.left: parent.left; anchors.leftMargin: 10
-                                    text: "󰂯 " + modelData.nombre
-                                    color: Theme.texto
-                                    font { family: Theme.fuente; pixelSize: 12 }
-                                    elide: Text.ElideRight
-                                    width: parent.width - 20
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10; anchors.rightMargin: 10
+                                    spacing: 8
+                                    Text {
+                                        text: (modelData.conectado ? "● " : "○ ") + modelData.nombre
+                                        color: modelData.conectado ? Theme.acentoSuave : Theme.texto
+                                        font { family: Theme.fuente; pixelSize: 12 }
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                    Text {
+                                        text: ventana.btEnCurso === modelData.mac ? "…"
+                                            : modelData.conectado ? ventana.textos.btConectado
+                                            : modelData.emparejado ? ventana.textos.btEmparejado
+                                            : ventana.textos.btNuevo
+                                        color: Theme.textoSuave
+                                        font { family: Theme.fuente; pixelSize: 10 }
+                                    }
                                 }
                                 MouseArea {
                                     id: ratonBt
                                     anchors.fill: parent; hoverEnabled: true
-                                    onClicked: ventana.ejecutarYRefrescar(
-                                        "bluetoothctl connect " + modelData.mac)
+                                    enabled: ventana.btEnCurso === ""
+                                    onClicked: ventana.tocarBt(modelData)
                                 }
                             }
                         }
                         Nota {
+                            visible: ventana.btEncendido && ventana.estadoBt !== ""
+                            text: ventana.estadoBt
+                        }
+                        Nota {
                             visible: ventana.btEncendido && ventana.dispositivosBt.length === 0
+                                  && ventana.estadoBt === ""
                             text: ventana.textos.sinBt
                         }
                         Item { Layout.fillHeight: true }
