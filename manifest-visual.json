@@ -1,8 +1,8 @@
 {
   "nombre": "Selene OS - pack visual",
-  "version": "3.9",
-  "url": "https://github.com/angelfranciscobrito1301-ai/Selene-visual-pack/releases/download/visual-v3.9/pack-visual-v3.9-visual.tar.gz",
-  "sha256": "0321467f379f2f81c584186e5dd4a1db8308db233193dab18148510bb31946f7",
+  "version": "3.12",
+  "url": "https://github.com/angelfranciscobrito1301-ai/Selene-visual-pack/archive/0793b535894b2a62963c0391286505a9e7fe44ed.tar.gz",
+  "sha256": "8e7c59ea6eaee380e2f7af15a5ad39d0c872de707d10ffe7ffa53322f0eb27c2",
   "firma": "",
-  "notas": "Pack visual v3.9: iconos reales, botones de ventana, Fastfetch y actualizaciones desde el repo publico Selene-visual-pack."
+  "notas": "Pack visual v3.12: botones de ventana en su esquina y Wi-Fi desde Controles con contrasena, sin cuadro blanco."
 }
