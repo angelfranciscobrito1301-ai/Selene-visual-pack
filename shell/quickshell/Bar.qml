@@ -80,6 +80,7 @@ PanelWindow {
     signal dashboardClicked()
     signal sesionClicked()
     signal notificacionesClicked()
+    signal procesosClicked()
 
     property string wifiTexto: "Wi-Fi"
     property bool wifiActivo: false
@@ -358,6 +359,12 @@ PanelWindow {
                 etiqueta: "󰒓"
                 tooltip: "Ajustes"
                 onPulsado: bar.dashboardClicked()
+            }
+            BotonBarra {
+                textoEtiqueta: "Procesos"
+                etiqueta: "󰓅"
+                tooltip: "Procesos en segundo plano"
+                onPulsado: bar.procesosClicked()
             }
             BotonBarra {
                 textoEtiqueta: "Notificaciones"

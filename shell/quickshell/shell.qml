@@ -25,6 +25,7 @@ ShellRoot {
         onDashboardClicked: dash.toggle()
         onSesionClicked: sesion.toggle()
         onNotificacionesClicked: notificaciones.toggle()
+        onProcesosClicked: procesos.toggle()
     }
     Dock {
         onMenuClicked: lanzador.toggle()
@@ -36,6 +37,7 @@ ShellRoot {
     Visualizador {}
     Reproductor {}
     Notificaciones { id: notificaciones }
+    Procesos { id: procesos }
     Lanzador {
         id: lanzador
         onTiendaClicked: tienda.toggle()
@@ -78,6 +80,7 @@ ShellRoot {
         function sesion(): void { sesion.toggle() }
         function notificaciones(): void { notificaciones.toggle() }
         function aviso(): void { notificaciones.lanzarAviso() }
+        function procesos(): void { procesos.toggle() }
         function ajustes(): void { ajustes.toggle() }
         function temas(): void { ajustes.toggleTemas() }
     }
