@@ -30,6 +30,15 @@ QtObject {
     property bool barraEtiquetas: false
     property string barraTamano: "normal" // compacta | normal | grande
     property bool reloj24h: true
+    // Modo edicion de la barra (v3.21, orden Angel 31 dic 2026):
+    // posicion, transparencia y colores, como el modo de edicion
+    // de barra de las distros.
+    property string barraPosicion: "arriba" // arriba | abajo | izquierda | derecha | central
+    property int barraOpacidad: 100 // 0 = fondo transparente, 100 = opaco
+    property string barraColor: "tema" // "tema" o "#rrggbb"
+    property string barraAcento: "tema" // "tema" o "#rrggbb"
+    readonly property bool barraVertical: barraPosicion === "izquierda"
+                                       || barraPosicion === "derecha"
 
     // ---- Dock lateral ----
     property string dockPosicion: "izquierda" // izquierda | derecha
@@ -64,6 +73,15 @@ QtObject {
         reloj24h = bool_("reloj24h", true)
         dockMagnificacion = bool_("dockMagnificacion", true)
         if (d.barraTamano) barraTamano = d.barraTamano
+        if (["arriba", "abajo", "izquierda", "derecha", "central"]
+                .indexOf(d.barraPosicion) >= 0)
+            barraPosicion = d.barraPosicion
+        if (typeof d.barraOpacidad === "number")
+            barraOpacidad = Math.max(0, Math.min(100, Math.round(d.barraOpacidad)))
+        if (d.barraColor === "tema" || /^#[0-9a-fA-F]{6}$/.test(d.barraColor || ""))
+            barraColor = d.barraColor
+        if (d.barraAcento === "tema" || /^#[0-9a-fA-F]{6}$/.test(d.barraAcento || ""))
+            barraAcento = d.barraAcento
         if (d.dockPosicion) dockPosicion = d.dockPosicion
         if (d.ventanasModo) ventanasModo = d.ventanasModo
     }

@@ -6,7 +6,11 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 
-// Barra superior Selene v3.16: personalizable desde Ajustes >
+// Barra Selene v3.21: modo edicion desde Ajustes > Personalizacion
+// (posicion arriba/abajo/lateral izquierda-derecha/central flotante,
+// transparencia, color de fondo y de acento, iconos, etiquetas,
+// tamano, reloj 12/24 h) via Preferencias.qml, al instante.
+// Base v3.16: personalizable desde Ajustes >
 // Personalizacion (iconos visibles, etiquetas con nombre/numero,
 // tamano, reloj 12/24 h) via Preferencias.qml, al instante.
 // Por defecto solo iconos, sin nombres ni numeros (orden Angel
@@ -17,24 +21,54 @@ import Quickshell.Services.UPower
 // bateria abren Controles.qml; la rueda sobre volumen/brillo ajusta.
 PanelWindow {
     id: bar
-    anchors { top: true; left: true; right: true }
-    // Superficie mas alta para que el tooltip bajo la barra no se
-    // recorte; exclusiveZone conserva los 42 px de la barra y la
+    readonly property string posicion: Preferencias.barraPosicion
+    readonly property bool vertical: Preferencias.barraVertical
+    anchors {
+        top: bar.posicion !== "abajo"
+        bottom: bar.posicion !== "arriba" && bar.posicion !== "central"
+        left: bar.posicion !== "derecha"
+        right: bar.posicion !== "izquierda"
+    }
+    // Superficie mas grande para que el tooltip junto a la barra no
+    // se recorte; exclusiveZone conserva la franja de la barra y la
     // mascara solo abre la franja del tooltip al pasar el mouse.
     readonly property int altoZona: Math.round(42 * Preferencias.escalaBarra)
-    implicitHeight: altoZona + 46
-    exclusiveZone: altoZona
+    readonly property int anchoZona: Math.round(56 * Preferencias.escalaBarra)
+    implicitWidth: vertical ? anchoZona + 46 : 0
+    implicitHeight: vertical ? 0 : altoZona + 46
+    exclusiveZone: vertical ? anchoZona : altoZona
     mask: Region {
-        x: 0; y: 0
-        width: bar.width
-        height: bar.tooltipTexto !== "" ? bar.altoZona + 46 : bar.altoZona
+        x: bar.vertical && bar.posicion === "derecha"
+           ? bar.width - (bar.tooltipTexto !== "" ? bar.anchoZona + 46 : bar.anchoZona) : 0
+        y: !bar.vertical && bar.posicion === "abajo"
+           ? bar.height - (bar.tooltipTexto !== "" ? bar.altoZona + 46 : bar.altoZona) : 0
+        width: bar.vertical
+               ? (bar.tooltipTexto !== "" ? bar.anchoZona + 46 : bar.anchoZona)
+               : bar.width
+        height: bar.vertical ? bar.height
+                : (bar.tooltipTexto !== "" ? bar.altoZona + 46 : bar.altoZona)
     }
     color: "transparent"
+    // Fondo y acento del modo edicion: "tema" sigue a Theme.qml; un
+    // color elegido se tiñe con la opacidad elegida (0 = transparente,
+    // los iconos quedan visibles).
+    readonly property color colorAcento: Preferencias.barraAcento === "tema"
+        ? Theme.acento1 : Qt.color(Preferencias.barraAcento)
+    readonly property color colorFondo: {
+        var op = Preferencias.barraOpacidad / 100
+        if (Preferencias.barraColor === "tema")
+            return Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b,
+                           Theme.panel.a * op)
+        var c = Qt.color(Preferencias.barraColor)
+        return Qt.rgba(c.r, c.g, c.b, op * 0.92)
+    }
     property string tooltipTexto: ""
     property real tooltipX: 0
+    property real tooltipY: 0
     function mostrarTooltip(texto, item) {
         tooltipTexto = texto
         tooltipX = item.mapToItem(null, 0, 0).x + item.width / 2
+        tooltipY = item.mapToItem(null, 0, 0).y + item.height / 2
     }
     function ocultarTooltip() { tooltipTexto = "" }
     signal menuClicked()
@@ -83,11 +117,14 @@ PanelWindow {
         property bool activo: true
         signal pulsado()
         signal rueda(int direccion)
+        Layout.alignment: Qt.AlignCenter
         implicitWidth: Math.round(34 * Preferencias.escalaBarra)
-            + (Preferencias.barraEtiquetas && textoEtiqueta !== ""
+            + (!bar.vertical && Preferencias.barraEtiquetas && textoEtiqueta !== ""
                ? textoNombre.implicitWidth + 8 : 0)
         height: Math.round(28 * Preferencias.escalaBarra); radius: 9
-        color: ratonBtn.containsMouse ? Theme.acento2 : "transparent"
+        color: ratonBtn.containsMouse
+               ? Qt.rgba(bar.colorAcento.r, bar.colorAcento.g, bar.colorAcento.b, 0.45)
+               : "transparent"
         border.color: Theme.borde; border.width: 1
         Row {
             anchors.centerIn: parent
@@ -100,7 +137,8 @@ PanelWindow {
             }
             Text {
                 id: textoNombre
-                visible: Preferencias.barraEtiquetas && btn.textoEtiqueta !== ""
+                visible: !bar.vertical && Preferencias.barraEtiquetas
+                         && btn.textoEtiqueta !== ""
                 text: btn.textoEtiqueta
                 color: btn.activo ? Theme.texto : Theme.textoSuave
                 font { family: Theme.fuente
@@ -123,28 +161,49 @@ PanelWindow {
     }
 
     Rectangle {
-        anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
-        height: Math.round(30 * Preferencias.escalaBarra)
-        anchors.margins: 6
+        id: fondoBarra
+        // arriba/abajo: franja completa; central: flotante centrada
+        // arriba; izquierda/derecha: columna vertical lateral.
+        width: bar.vertical ? Math.round(44 * Preferencias.escalaBarra)
+               : bar.posicion === "central"
+                 ? Math.min(parent.width - 12, 980) : parent.width - 12
+        height: bar.vertical ? parent.height - 12
+                : Math.round(30 * Preferencias.escalaBarra)
+        x: bar.vertical
+           ? (bar.posicion === "izquierda" ? 6 : parent.width - width - 6)
+           : (parent.width - width) / 2
+        y: bar.vertical ? 6
+           : bar.posicion === "abajo" ? parent.height - height - 6 : 6
         radius: Theme.radio
-        color: Theme.panel
-        border.color: Theme.borde
+        color: bar.colorFondo
+        border.color: Qt.rgba(bar.colorAcento.r, bar.colorAcento.g,
+                              bar.colorAcento.b,
+                              0.25 + 0.75 * Preferencias.barraOpacidad / 100)
         border.width: 1
 
-        RowLayout {
+        GridLayout {
             anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 10
-            spacing: 8
+            anchors.leftMargin: bar.vertical ? 4 : 8
+            anchors.rightMargin: bar.vertical ? 4 : 10
+            anchors.topMargin: bar.vertical ? 8 : 0
+            anchors.bottomMargin: bar.vertical ? 10 : 0
+            columns: bar.vertical ? 1 : -1
+            rows: bar.vertical ? -1 : 1
+            columnSpacing: 8
+            rowSpacing: 8
 
             // MENU PRINCIPAL: logo Selene en la esquina, como en las
             // distros. Clic abre/cierra el menu de aplicaciones.
             Rectangle {
                 visible: Preferencias.barraLogo
+                Layout.alignment: Qt.AlignCenter
                 implicitWidth: filaMenu.implicitWidth + 16
                 height: Math.round(30 * Preferencias.escalaBarra); radius: 10
-                color: ratonMenu.containsMouse ? Theme.acento2 : Theme.panelSolido
-                border.color: Theme.acento1; border.width: 1
+                color: ratonMenu.containsMouse
+                       ? Qt.rgba(bar.colorAcento.r, bar.colorAcento.g,
+                                 bar.colorAcento.b, 0.45)
+                       : Theme.panelSolido
+                border.color: bar.colorAcento; border.width: 1
                 Row {
                     id: filaMenu
                     anchors.centerIn: parent
@@ -168,16 +227,23 @@ PanelWindow {
                 }
             }
 
-            Row {
+            GridLayout {
                 visible: Preferencias.barraEscritorios
-                spacing: 6
+                Layout.alignment: Qt.AlignCenter
+                columns: bar.vertical ? 1 : -1
+                rows: bar.vertical ? -1 : 1
+                columnSpacing: 6
+                rowSpacing: 6
                 Repeater {
                     model: Hyprland.workspaces
                     Rectangle {
                         required property var modelData
                         width: 26; height: 24; radius: 8
-                        color: modelData.active ? Theme.acento2 : "transparent"
-                        border.color: modelData.active ? Theme.acento1 : Theme.borde
+                        color: modelData.active
+                               ? Qt.rgba(bar.colorAcento.r, bar.colorAcento.g,
+                                         bar.colorAcento.b, 0.45)
+                               : "transparent"
+                        border.color: modelData.active ? bar.colorAcento : Theme.borde
                         Text {
                             anchors.centerIn: parent
                             text: modelData.active ? "●" : "○"
@@ -192,9 +258,10 @@ PanelWindow {
                 }
             }
 
-            Item { Layout.fillWidth: true }
+            Item { Layout.fillWidth: true; Layout.fillHeight: true }
             Item {
-                visible: Preferencias.barraClima
+                visible: Preferencias.barraClima && !bar.vertical
+                Layout.alignment: Qt.AlignCenter
                 implicitWidth: climaBarra.implicitWidth
                 implicitHeight: climaBarra.implicitHeight
                 Clima { id: climaBarra }
@@ -202,6 +269,7 @@ PanelWindow {
             Text {
                 id: reloj
                 visible: Preferencias.barraReloj
+                Layout.alignment: Qt.AlignCenter
                 color: Theme.texto
                 font.family: Theme.fuente
                 font.pixelSize: Math.round(13 * Preferencias.escalaBarra)
@@ -209,12 +277,13 @@ PanelWindow {
                 Timer {
                     interval: 1000; running: true; repeat: true; triggeredOnStart: true
                     onTriggered: reloj.text = Qt.formatDateTime(new Date(),
-                        Preferencias.reloj24h ? "ddd dd MMM  hh:mm"
+                        bar.vertical ? (Preferencias.reloj24h ? "hh:mm" : "h:mm")
+                        : Preferencias.reloj24h ? "ddd dd MMM  hh:mm"
                                               : "ddd dd MMM  h:mm AP")
                 }
                 MouseArea { anchors.fill: parent; onClicked: bar.calendarioClicked() }
             }
-            Item { Layout.fillWidth: true }
+            Item { Layout.fillWidth: true; Layout.fillHeight: true }
 
             BotonBarra {
                 visible: Preferencias.barraWifi
@@ -289,13 +358,17 @@ PanelWindow {
             }
             Rectangle {
                 visible: Preferencias.barraSesion
+                Layout.alignment: Qt.AlignCenter
                 width: 32; height: Math.round(28 * Preferencias.escalaBarra); radius: 9
-                color: ratonSesion.containsMouse ? Theme.acento2 : "transparent"
-                border.color: Theme.acento1; border.width: 1
+                color: ratonSesion.containsMouse
+                       ? Qt.rgba(bar.colorAcento.r, bar.colorAcento.g,
+                                 bar.colorAcento.b, 0.45)
+                       : "transparent"
+                border.color: bar.colorAcento; border.width: 1
                 Text {
                     anchors.centerIn: parent
                     text: "󰐥"
-                    color: Theme.acento1
+                    color: bar.colorAcento
                     font.family: Theme.fuente; font.pixelSize: 14
                 }
                 MouseArea {
@@ -310,11 +383,18 @@ PanelWindow {
         }
     }
 
-    // Tooltip bajo la barra, centrado en el icono, sin salirse.
+    // Tooltip junto a la barra (debajo, encima o al lado segun la
+    // posicion), centrado en el icono, sin salirse.
     Rectangle {
         visible: bar.tooltipTexto !== ""
-        x: Math.max(6, Math.min(bar.width - width - 6, bar.tooltipX - width / 2))
-        y: bar.altoZona + 2
+        x: bar.vertical
+           ? (bar.posicion === "izquierda" ? bar.anchoZona + 2
+              : bar.width - bar.anchoZona - width - 2)
+           : Math.max(6, Math.min(bar.width - width - 6, bar.tooltipX - width / 2))
+        y: bar.vertical
+           ? Math.max(6, Math.min(bar.height - height - 6, bar.tooltipY - height / 2))
+           : bar.posicion === "abajo" ? bar.height - bar.altoZona - height - 2
+           : bar.altoZona + 2
         width: textoTooltip.implicitWidth + 18; height: 28; radius: 9
         color: Theme.panelSolido; border.color: Theme.borde; border.width: 1
         Text {

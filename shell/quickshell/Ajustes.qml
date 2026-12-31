@@ -61,7 +61,17 @@ PanelWindow {
               izquierda: "Izquierda", derecha: "Derecha",
               magnificacion: "Magnificación al pasar el mouse",
               notaDock: "Barra y dock se aplican al instante. Ventanas, cristal y esquinas al recargar; las ventanas ya abiertas conservan su modo.",
-              barraSuperior: "Barra superior: iconos visibles",
+              barraSuperior: "Barra: iconos visibles",
+              modoEdicionBarra: "Modo edición de la barra",
+              barraPosicion: "Posición de la barra",
+              arriba: "Arriba", abajo: "Abajo", central: "Central flotante",
+              barraTransparencia: "Transparencia de la barra",
+              barraColorFondo: "Color de fondo de la barra",
+              barraColorAcento: "Color de acento de la barra",
+              colorTema: "Tema", colorRosa: "Rosa", colorVioleta: "Violeta",
+              colorAzul: "Azul", colorVerde: "Verde", colorNegro: "Negro",
+              colorBlanco: "Blanco", colorDorado: "Dorado",
+              notaBarra: "Se aplica al instante. Izquierda/derecha: barra vertical lateral. Central: flotante centrada arriba. Transparencia al 100%: fondo invisible, quedan los iconos.",
               barraEtiquetas: "Nombres y números junto al icono",
               barraTamano: "Tamaño de la barra",
               compacta: "Compacta", normal: "Normal", grande: "Grande",
@@ -114,7 +124,17 @@ PanelWindow {
               izquierda: "Esquerda", derecha: "Direita",
               magnificacion: "Ampliação ao passar o mouse",
               notaDock: "Barra e dock aplicam na hora. Janelas, cristal e cantos ao recarregar; janelas já abertas mantêm o modo.",
-              barraSuperior: "Barra superior: ícones visíveis",
+              barraSuperior: "Barra: ícones visíveis",
+              modoEdicionBarra: "Modo de edição da barra",
+              barraPosicion: "Posição da barra",
+              arriba: "Acima", abajo: "Abaixo", central: "Central flutuante",
+              barraTransparencia: "Transparência da barra",
+              barraColorFondo: "Cor de fundo da barra",
+              barraColorAcento: "Cor de destaque da barra",
+              colorTema: "Tema", colorRosa: "Rosa", colorVioleta: "Violeta",
+              colorAzul: "Azul", colorVerde: "Verde", colorNegro: "Preto",
+              colorBlanco: "Branco", colorDorado: "Dourado",
+              notaBarra: "Aplica na hora. Esquerda/direita: barra vertical lateral. Central: flutuante centralizada acima. Transparência em 100%: fundo invisível, ficam os ícones.",
               barraEtiquetas: "Nomes e números junto ao ícone",
               barraTamano: "Tamanho da barra",
               compacta: "Compacta", normal: "Normal", grande: "Grande",
@@ -167,7 +187,17 @@ PanelWindow {
               izquierda: "Left", derecha: "Right",
               magnificacion: "Magnify on hover",
               notaDock: "Bar and dock apply instantly. Windows, crystal and corners on reload; already open windows keep their mode.",
-              barraSuperior: "Top bar: visible icons",
+              barraSuperior: "Bar: visible icons",
+              modoEdicionBarra: "Bar edit mode",
+              barraPosicion: "Bar position",
+              arriba: "Top", abajo: "Bottom", central: "Floating center",
+              barraTransparencia: "Bar transparency",
+              barraColorFondo: "Bar background color",
+              barraColorAcento: "Bar accent color",
+              colorTema: "Theme", colorRosa: "Pink", colorVioleta: "Violet",
+              colorAzul: "Blue", colorVerde: "Green", colorNegro: "Black",
+              colorBlanco: "White", colorDorado: "Gold",
+              notaBarra: "Applies instantly. Left/right: vertical side bar. Center: floating centered at the top. Transparency at 100%: invisible background, icons remain.",
               barraEtiquetas: "Names and numbers next to the icon",
               barraTamano: "Bar size",
               compacta: "Compact", normal: "Normal", grande: "Large",
@@ -260,6 +290,11 @@ PanelWindow {
     property bool barraSesion: true
     property bool barraEtiquetas: false
     property string barraTamano: "normal"
+    // Modo edicion de la barra (v3.21)
+    property string barraPosicion: "arriba"
+    property int barraOpacidad: 100
+    property string barraColor: "tema"
+    property string barraAcento: "tema"
     property bool reloj24h: true
     property string ventanasModo: "flotante"
     property int redondez: 14
@@ -286,6 +321,10 @@ PanelWindow {
             barraSesion: barraSesion,
             barraEtiquetas: barraEtiquetas,
             barraTamano: barraTamano,
+            barraPosicion: barraPosicion,
+            barraOpacidad: barraOpacidad,
+            barraColor: barraColor,
+            barraAcento: barraAcento,
             reloj24h: reloj24h,
             ventanasModo: ventanasModo,
             cristal: cristalActivo,
@@ -391,6 +430,11 @@ PanelWindow {
                                 if (datos[clave] !== undefined)
                                     ventana[clave] = datos[clave] === true
                             if (datos.barraTamano) ventana.barraTamano = datos.barraTamano
+                            if (datos.barraPosicion) ventana.barraPosicion = datos.barraPosicion
+                            if (datos.barraOpacidad !== undefined)
+                                ventana.barraOpacidad = datos.barraOpacidad
+                            if (datos.barraColor) ventana.barraColor = datos.barraColor
+                            if (datos.barraAcento) ventana.barraAcento = datos.barraAcento
                             if (datos.ventanasModo) ventana.ventanasModo = datos.ventanasModo
                             if (datos.redondez !== undefined)
                                 ventana.redondez = datos.redondez
@@ -815,6 +859,137 @@ PanelWindow {
                             id: columnaPers
                             width: parent.width
                             spacing: 10
+
+                            TituloSeccion { text: ventana.textos.modoEdicionBarra }
+                            TituloSeccion { text: ventana.textos.barraPosicion }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Opcion {
+                                    etiqueta: ventana.textos.arriba
+                                    activa: ventana.barraPosicion === "arriba"
+                                    onElegida: { ventana.barraPosicion = "arriba"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.abajo
+                                    activa: ventana.barraPosicion === "abajo"
+                                    onElegida: { ventana.barraPosicion = "abajo"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.central
+                                    activa: ventana.barraPosicion === "central"
+                                    onElegida: { ventana.barraPosicion = "central"; ventana.guardar() }
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Opcion {
+                                    etiqueta: ventana.textos.izquierda
+                                    activa: ventana.barraPosicion === "izquierda"
+                                    onElegida: { ventana.barraPosicion = "izquierda"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.derecha
+                                    activa: ventana.barraPosicion === "derecha"
+                                    onElegida: { ventana.barraPosicion = "derecha"; ventana.guardar() }
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    text: ventana.textos.barraTransparencia
+                                          + ": " + (100 - ventana.barraOpacidad) + "%"
+                                    color: Theme.texto
+                                    font { family: Theme.fuente; pixelSize: 13 }
+                                    Layout.fillWidth: true
+                                }
+                            }
+                            Deslizador {
+                                valor: 100 - ventana.barraOpacidad
+                                onFijado: pct => {
+                                    ventana.barraOpacidad = 100 - pct
+                                    ventana.guardar()
+                                }
+                            }
+                            TituloSeccion { text: ventana.textos.barraColorFondo }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Opcion {
+                                    etiqueta: ventana.textos.colorTema
+                                    activa: ventana.barraColor === "tema"
+                                    onElegida: { ventana.barraColor = "tema"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.colorRosa
+                                    activa: ventana.barraColor === "#ff5fa2"
+                                    onElegida: { ventana.barraColor = "#ff5fa2"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.colorVioleta
+                                    activa: ventana.barraColor === "#9b5cff"
+                                    onElegida: { ventana.barraColor = "#9b5cff"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.colorAzul
+                                    activa: ventana.barraColor === "#3a86ff"
+                                    onElegida: { ventana.barraColor = "#3a86ff"; ventana.guardar() }
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Opcion {
+                                    etiqueta: ventana.textos.colorVerde
+                                    activa: ventana.barraColor === "#2ec4b6"
+                                    onElegida: { ventana.barraColor = "#2ec4b6"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.colorNegro
+                                    activa: ventana.barraColor === "#111111"
+                                    onElegida: { ventana.barraColor = "#111111"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.colorBlanco
+                                    activa: ventana.barraColor === "#f5f5f5"
+                                    onElegida: { ventana.barraColor = "#f5f5f5"; ventana.guardar() }
+                                }
+                            }
+                            TituloSeccion { text: ventana.textos.barraColorAcento }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Opcion {
+                                    etiqueta: ventana.textos.colorTema
+                                    activa: ventana.barraAcento === "tema"
+                                    onElegida: { ventana.barraAcento = "tema"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.colorRosa
+                                    activa: ventana.barraAcento === "#ff5fa2"
+                                    onElegida: { ventana.barraAcento = "#ff5fa2"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.colorVioleta
+                                    activa: ventana.barraAcento === "#9b5cff"
+                                    onElegida: { ventana.barraAcento = "#9b5cff"; ventana.guardar() }
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Opcion {
+                                    etiqueta: ventana.textos.colorAzul
+                                    activa: ventana.barraAcento === "#3a86ff"
+                                    onElegida: { ventana.barraAcento = "#3a86ff"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.colorVerde
+                                    activa: ventana.barraAcento === "#2ec4b6"
+                                    onElegida: { ventana.barraAcento = "#2ec4b6"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.colorDorado
+                                    activa: ventana.barraAcento === "#f5b942"
+                                    onElegida: { ventana.barraAcento = "#f5b942"; ventana.guardar() }
+                                }
+                            }
+                            Nota { text: ventana.textos.notaBarra }
 
                             TituloSeccion { text: ventana.textos.barraSuperior }
                             FilaInterruptor {
