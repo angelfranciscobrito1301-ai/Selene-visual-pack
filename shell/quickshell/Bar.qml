@@ -6,7 +6,8 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 
-// Barra Selene v3.21: modo edicion desde Ajustes > Personalizacion
+// Barra Selene v3.25: campana de notificaciones (centro con
+// historial). Base v3.21: modo edicion desde Ajustes > Personalizacion
 // (posicion arriba/abajo/lateral izquierda-derecha/central flotante,
 // transparencia, color de fondo y de acento, iconos, etiquetas,
 // tamano, reloj 12/24 h) via Preferencias.qml, al instante.
@@ -78,6 +79,7 @@ PanelWindow {
     signal cortafuegosClicked()
     signal dashboardClicked()
     signal sesionClicked()
+    signal notificacionesClicked()
 
     property string wifiTexto: "Wi-Fi"
     property bool wifiActivo: false
@@ -355,6 +357,12 @@ PanelWindow {
                 etiqueta: "󰒓"
                 tooltip: "Ajustes"
                 onPulsado: bar.dashboardClicked()
+            }
+            BotonBarra {
+                textoEtiqueta: "Notificaciones"
+                etiqueta: "\uf009a"
+                tooltip: "Notificaciones"
+                onPulsado: bar.notificacionesClicked()
             }
             Rectangle {
                 visible: Preferencias.barraSesion
