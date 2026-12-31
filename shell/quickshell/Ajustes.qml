@@ -55,7 +55,7 @@ PanelWindow {
               red: "Red", sonido: "Sonido", pantalla: "Pantalla",
               energia: "Energía", teclado: "Teclado e idioma",
               juego: "Modo Juego", sistema: "Sistema", acerca: "Acerca de",
-              tema: "Tema", fondo: "Fondo de pantalla", rotarFondo: "Rotar fondo",
+              tema: "Tema", fondo: "Fondo de pantalla", rotarFondo: "Rotar fondo", fondoAnimado: "Fondo animado (video)",
               cristal: "Cristal (desenfoque de paneles)",
               dockPosicion: "Posición del dock (siempre lateral)",
               izquierda: "Izquierda", derecha: "Derecha",
@@ -89,7 +89,7 @@ PanelWindow {
               red: "Rede", sonido: "Som", pantalla: "Tela",
               energia: "Energia", teclado: "Teclado e idioma",
               juego: "Modo Jogo", sistema: "Sistema", acerca: "Sobre",
-              tema: "Tema", fondo: "Papel de parede", rotarFondo: "Trocar fundo",
+              tema: "Tema", fondo: "Papel de parede", rotarFondo: "Trocar fundo", fondoAnimado: "Fundo animado (video)",
               cristal: "Cristal (desfoque dos painéis)",
               dockPosicion: "Posição do dock (sempre lateral)",
               izquierda: "Esquerda", derecha: "Direita",
@@ -123,7 +123,7 @@ PanelWindow {
               red: "Network", sonido: "Sound", pantalla: "Display",
               energia: "Power", teclado: "Keyboard and language",
               juego: "Game Mode", sistema: "System", acerca: "About",
-              tema: "Theme", fondo: "Wallpaper", rotarFondo: "Rotate wallpaper",
+              tema: "Theme", fondo: "Wallpaper", rotarFondo: "Rotate wallpaper", fondoAnimado: "Animated wallpaper (video)",
               cristal: "Crystal (panel blur)",
               dockPosicion: "Dock position (always on the side)",
               izquierda: "Left", derecha: "Right",
@@ -312,8 +312,19 @@ PanelWindow {
         conectandoWifi = true
         estadoWifi = textos.conectando
         conectorWifi.command = ["bash", "-c",
-            "if [ -n \"$2\" ]; then nmcli dev wifi connect \"$1\" password \"$2\"; " +
-            "else nmcli dev wifi connect \"$1\"; fi >/dev/null 2>&1 && echo OK || echo ERROR",
+            "ssid=\"$1\"; clave=\"$2\"; perfil=\"\"; " +
+            "buscar() { for u in $(nmcli -t -f UUID,TYPE connection show 2>/dev/null | awk -F: '$2==\"802-11-wireless\"{print $1}'); do " +
+            "[ \"$(nmcli -g 802-11-wireless.ssid connection show uuid \"$u\" 2>/dev/null)\" = \"$ssid\" ] && perfil=\"$u\" && break; done; }; " +
+            "fijar() { nmcli connection modify uuid \"$1\" connection.autoconnect yes 802-11-wireless.powersave disable connection.permissions \"\" >/dev/null 2>&1; " +
+            "nmcli connection modify uuid \"$1\" 802-11-wireless-security.psk-flags 0 >/dev/null 2>&1 || true; }; " +
+            "buscar; " +
+            "if [ -n \"$perfil\" ]; then " +
+            "fijar \"$perfil\"; " +
+            "if [ -n \"$clave\" ]; then nmcli connection modify uuid \"$perfil\" 802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.psk \"$clave\" >/dev/null 2>&1 || { echo ERROR; exit 0; }; fi; " +
+            "nmcli connection up uuid \"$perfil\" >/dev/null 2>&1 && echo OK || echo ERROR; " +
+            "else " +
+            "if [ -n \"$clave\" ]; then nmcli dev wifi connect \"$ssid\" password \"$clave\"; else nmcli dev wifi connect \"$ssid\"; fi >/dev/null 2>&1 || { echo ERROR; exit 0; }; " +
+            "buscar; [ -n \"$perfil\" ] && fijar \"$perfil\"; echo OK; fi",
             "selene-wifi", redSeleccionada, clave]
         conectorWifi.running = true
     }
@@ -555,12 +566,17 @@ PanelWindow {
                                             ventana.fondoElegido = modelData.id
                                             ventana.guardar()
                                             ventana.ejecutarYRefrescar(
-                                                "pkill -x swaybg; swaybg -i ~/.config/selene/wallpapers/"
-                                                + modelData.id + ".png -m fill &")
+                                                "~/.config/hypr/selene-fondo.sh estatico ~/.config/selene/wallpapers/"
+                                                + modelData.id + ".png")
                                         }
                                     }
                                 }
                             }
+                        }
+                        Opcion {
+                            etiqueta: ventana.textos.fondoAnimado
+                            onElegida: ventana.ejecutarYRefrescar(
+                                "~/.config/hypr/selene-fondo.sh animado")
                         }
                         Opcion {
                             etiqueta: ventana.textos.rotarFondo

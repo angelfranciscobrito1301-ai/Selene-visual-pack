@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Modo Juego Selene completo: ningun efecto cuesta FPS.
+# SUPER+G alterna. Tambien: modo-juego.sh --on | --off | --estado
+# Apaga: blur, sombras, animaciones, opacidad de inactivas, cava
+# (Visualizador) y fondo animado mpvpaper (queda el estatico).
+# Al salir restaura todo, incluido el fondo animado si estaba elegido.
+# GameMode de Feral es por juego: en Steam usa gamemoderun %command%
+# en las opciones de lanzamiento; no se puede "activar global".
+set -u
+ESTADO="${XDG_RUNTIME_DIR:-/tmp}/selene-modo-juego"
+FONDO="$HOME/.config/hypr/selene-fondo.sh"
+
+activar() {
+    touch "$ESTADO"
+    hyprctl eval 'hl.config({ decoration = { blur = { enabled = false }, shadow = { enabled = false }, inactive_opacity = 1.0 }, animations = { enabled = false } })' >/dev/null 2>&1
+    # cava 20 fps y mpvpaper fuera: son los dos gastos constantes.
+    pkill -x cava 2>/dev/null
+    [ -x "$FONDO" ] && "$FONDO" aplicar
+    notify-send "Selene OS" "Modo Juego: efectos apagados, FPS primero" 2>/dev/null
+}
+
+desactivar() {
+    rm -f "$ESTADO"
+    hyprctl eval 'hl.config({ decoration = { blur = { enabled = true }, shadow = { enabled = true }, inactive_opacity = 0.96 }, animations = { enabled = true } })' >/dev/null 2>&1
+    # Visualizador relanza cava solo al ver que ya no hay Modo Juego;
+    # el fondo vuelve a animado si estaba elegido.
+    [ -x "$FONDO" ] && "$FONDO" aplicar
+    notify-send "Selene OS" "Modo normal: efectos visuales activados" 2>/dev/null
+}
+
+case "${1:-alternar}" in
+    --on)  [ -f "$ESTADO" ] || activar ;;
+    --off) [ -f "$ESTADO" ] && desactivar ;;
+    --estado) [ -f "$ESTADO" ] && echo 1 || echo 0 ;;
+    alternar) if [ -f "$ESTADO" ]; then desactivar; else activar; fi ;;
+    *) echo "Uso: modo-juego.sh [--on|--off|--estado]"; exit 2 ;;
+esac

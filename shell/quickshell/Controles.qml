@@ -38,6 +38,19 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     exclusiveZone: 0
 
+    // v3.15: perfiles Wi-Fi guardados con autoconnect y sin powersave
+    // (el powersave por defecto de NM corta la Intel de la Samsung).
+    // Solo perfiles propios, sin pedir clave de administrador.
+    Process {
+        id: fijadorWifi
+        command: ["bash", "-c",
+            "for u in $(nmcli -t -f UUID,TYPE connection show 2>/dev/null | awk -F: '$2==\"802-11-wireless\"{print $1}'); do " +
+            "nmcli connection modify uuid \"$u\" connection.autoconnect yes 802-11-wireless.powersave disable >/dev/null 2>&1; done; " +
+            "d=$(nmcli -t -f DEVICE,TYPE device 2>/dev/null | awk -F: '$2==\"wifi\"{print $1; exit}'); " +
+            "[ -n \"$d\" ] && nmcli device reapply \"$d\" >/dev/null 2>&1; true"]
+    }
+    Component.onCompleted: fijadorWifi.running = true
+
     Timer {
         interval: 3000; running: ventana.abierto; repeat: true
         onTriggered: ventana.refrescar()
@@ -105,8 +118,19 @@ PanelWindow {
         conectandoWifi = true
         estadoWifi = "Conectando a " + redSeleccionada + "…"
         conectorWifi.command = ["bash", "-c",
-            "if [ -n \"$2\" ]; then nmcli dev wifi connect \"$1\" password \"$2\"; " +
-            "else nmcli dev wifi connect \"$1\"; fi >/dev/null 2>&1 && echo OK || echo ERROR",
+            "ssid=\"$1\"; clave=\"$2\"; perfil=\"\"; " +
+            "buscar() { for u in $(nmcli -t -f UUID,TYPE connection show 2>/dev/null | awk -F: '$2==\"802-11-wireless\"{print $1}'); do " +
+            "[ \"$(nmcli -g 802-11-wireless.ssid connection show uuid \"$u\" 2>/dev/null)\" = \"$ssid\" ] && perfil=\"$u\" && break; done; }; " +
+            "fijar() { nmcli connection modify uuid \"$1\" connection.autoconnect yes 802-11-wireless.powersave disable connection.permissions \"\" >/dev/null 2>&1; " +
+            "nmcli connection modify uuid \"$1\" 802-11-wireless-security.psk-flags 0 >/dev/null 2>&1 || true; }; " +
+            "buscar; " +
+            "if [ -n \"$perfil\" ]; then " +
+            "fijar \"$perfil\"; " +
+            "if [ -n \"$clave\" ]; then nmcli connection modify uuid \"$perfil\" 802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.psk \"$clave\" >/dev/null 2>&1 || { echo ERROR; exit 0; }; fi; " +
+            "nmcli connection up uuid \"$perfil\" >/dev/null 2>&1 && echo OK || echo ERROR; " +
+            "else " +
+            "if [ -n \"$clave\" ]; then nmcli dev wifi connect \"$ssid\" password \"$clave\"; else nmcli dev wifi connect \"$ssid\"; fi >/dev/null 2>&1 || { echo ERROR; exit 0; }; " +
+            "buscar; [ -n \"$perfil\" ] && fijar \"$perfil\"; echo OK; fi",
             "selene-wifi", redSeleccionada, clave]
         conectorWifi.running = true
     }

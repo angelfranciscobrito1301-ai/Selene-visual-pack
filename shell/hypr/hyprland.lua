@@ -1,0 +1,72 @@
+-- Selene OS - Hyprland v0.1 (pack visual de Rayo, convertido a Lua para Hyprland 0.57)
+-- Gamer primero: todo efecto visual se apaga con Modo Juego (SUPER+G).
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+hl.env("XCURSOR_SIZE", "24")
+hl.env("XCURSOR_THEME", "Adwaita")
+hl.env("HYPRCURSOR_SIZE", "24")
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
+hl.on("hyprland.start", function()
+  hl.exec_cmd("quickshell")
+  hl.exec_cmd("/usr/lib/hyprpolkitagent/hyprpolkitagent")
+  hl.exec_cmd(os.getenv("HOME") .. "/.config/hypr/selene-fondo.sh aplicar")
+end)
+hl.config({
+  input = {
+    kb_layout = "es,pt,us",
+    kb_options = "grp:alt_shift_toggle",
+    follow_mouse = 1,
+    sensitivity = 0,
+    touchpad = { natural_scroll = true },
+  },
+  general = {
+    gaps_in = 6, gaps_out = 12, border_size = 2,
+    layout = "dwindle", resize_on_border = true,
+  },
+  decoration = {
+    rounding = 14, active_opacity = 1.0, inactive_opacity = 0.96,
+    blur = { enabled = true, size = 6, passes = 2, new_optimizations = true },
+    shadow = { enabled = true, range = 12, render_power = 2 },
+  },
+  animations = { enabled = true },
+  cursor = { no_hardware_cursors = true },
+  dwindle = { preserve_split = true },
+  misc = { disable_hyprland_logo = true, disable_splash_rendering = true },
+})
+hl.curve("selene", { type = "bezier", points = { {0.25, 0.9}, {0.3, 1.0} } })
+hl.animation({ leaf = "windows", enabled = true, speed = 4, bezier = "selene" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 3, bezier = "selene", style = "popin 80%" })
+hl.animation({ leaf = "border", enabled = true, speed = 6, bezier = "default" })
+hl.animation({ leaf = "fade", enabled = true, speed = 4, bezier = "default" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 4, bezier = "selene", style = "slide" })
+hl.layer_rule({ match = { namespace = "quickshell" }, blur = true, ignore_alpha = 0.2 })
+hl.layer_rule({ match = { namespace = "selene-botones-ventana" }, blur = true, ignore_alpha = 0.2 })
+local M = "SUPER"
+hl.bind(M .. " + Q", hl.dsp.exec_cmd("kitty"))
+hl.bind(M .. " + C", hl.dsp.window.close())
+hl.bind(M .. " + M", hl.dsp.exit())
+hl.bind(M .. " + E", hl.dsp.exec_cmd("thunar"))
+hl.bind(M .. " + V", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(M .. " + F", hl.dsp.window.fullscreen())
+hl.bind(M .. " + Space", hl.dsp.exec_cmd("wofi --show drun"))
+hl.bind(M .. " + L", hl.dsp.exec_cmd("hyprlock"))
+hl.bind(M .. " + G", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/modo-juego.sh"))
+hl.bind("Print", hl.dsp.exec_cmd("grim -g \"$(slurp)\" - | wl-copy"))
+hl.bind(M .. " + P", hl.dsp.window.pseudo())
+hl.bind(M .. " + J", hl.dsp.layout("togglesplit"))
+hl.bind(M .. " + left", hl.dsp.focus({ direction = "left" }))
+hl.bind(M .. " + right", hl.dsp.focus({ direction = "right" }))
+hl.bind(M .. " + up", hl.dsp.focus({ direction = "up" }))
+hl.bind(M .. " + down", hl.dsp.focus({ direction = "down" }))
+for i = 1, 9 do
+  hl.bind(M .. " + " .. i, hl.dsp.focus({ workspace = i }))
+  hl.bind(M .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
+end
+hl.bind(M .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind(M .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl set 5%+"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"), { locked = true, repeating = true })
+-- Colores del tema activo; lo regenera cambiar-tema.sh
+dofile(os.getenv("HOME") .. "/.config/hypr/tema.lua")
