@@ -1,8 +1,8 @@
 {
   "nombre": "Selene OS - pack visual",
-  "version": "3.13",
-  "url": "https://github.com/angelfranciscobrito1301-ai/Selene-visual-pack/archive/3ab2c9e20f6d835e856f4e3ccbd734852eaf1dcf.tar.gz",
-  "sha256": "599b3498cbcfe1818b25142b04665c0a31fa4bc3d0b5d14baecb792370fbb1bf",
+  "version": "3.14",
+  "url": "https://github.com/angelfranciscobrito1301-ai/Selene-visual-pack/archive/1d64cfea1be624d43d827e5084e8053b84e849f1.tar.gz",
+  "sha256": "7c3033870f6abca6e5ee57dd5eb2fe8b20c1a058c5cd4dd724dda906496e771a",
   "firma": "",
-  "notas": "Pack visual v3.13: barra superior solo iconos, sin nombres ni numeros; el dato completo en tooltip al pasar el mouse."
+  "notas": "Pack visual v3.14: Actualizaciones busca sola al abrir y el pack se instala desde el panel sin comandos ni terminal; barra superior solo iconos con tooltip."
 }
