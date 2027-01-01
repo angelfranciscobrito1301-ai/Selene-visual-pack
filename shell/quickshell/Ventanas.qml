@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 
 // Ventanas abiertas de Selene, fuente unica (v3.29, rendimiento:
@@ -12,6 +13,18 @@ import Quickshell.Io
 // solo se reasigna si cambio algo visible (direccion, clase, titulo,
 // escritorio, foco, geometria): sin cambios no se recrean los
 // delegados del dock ni se repinta nada.
+//
+// 1 ene 2027 (video de Angel): la barra de titulo tardaba segundos
+// en irse al cerrar, igual al abrir/maximizar. El sondeo solo no
+// basta y refrescar() descartaba la peticion si el lector ya
+// corria. Ahora los eventos de Hyprland (rawEvent, socket2)
+// disparan el refresco al instante, agrupado a 30 ms; si el
+// lector esta ocupado queda pendiente y se repite al terminar.
+// Cerrar quita la ventana de la lista al instante (optimista) y
+// un sondeo en vuelo con la lista vieja no la resucita. El sondeo
+// de 500 ms queda de red de seguridad (el arrastre no emite
+// evento de posicion en Hyprland). Sin mas CPU: en reposo no
+// hay eventos y el sondeo es el mismo de antes.
 QtObject {
     id: ventanas
 
@@ -25,9 +38,66 @@ QtObject {
     property var activa: null
     property int minimizadas: 0
     property string firma: ""
+    // Refresco pedido mientras el lector corria: no se pierde.
+    property bool pendiente: false
+    // Direcciones cerradas hace nada (clave sin 0x): un sondeo en
+    // vuelo con la lista vieja no resucita su barra de titulo.
+    property var cerradasRecientes: ({})
 
     function refrescar() {
-        if (!lector.running) lector.running = true
+        if (lector.running) { pendiente = true; return }
+        lector.running = true
+    }
+    // Agrupa rafagas de eventos (abrir dispara varios) en un solo
+    // hyprctl casi inmediato.
+    function refrescarPronto() { agrupador.restart() }
+    function claveDireccion(dir) {
+        return String(dir || "").toLowerCase().replace(/^0x/, "")
+    }
+    function olvidarCerrada(dir) {
+        var clave = claveDireccion(dir)
+        if (!clave) return
+        var ahora = Date.now()
+        var mapa = {}
+        for (var k in cerradasRecientes)
+            if (ahora - cerradasRecientes[k] < 3000) mapa[k] = cerradasRecientes[k]
+        mapa[clave] = ahora
+        cerradasRecientes = mapa
+        clientes = clientes.filter(function (c) {
+            return claveDireccion(c.address) !== clave })
+        geometrias = geometrias.filter(function (g) {
+            return claveDireccion(g.address) !== clave })
+        if (activa && claveDireccion(activa.address) === clave) activa = null
+        minimizadas = clientes.filter(function (c) {
+            return c._minimizada }).length
+    }
+
+    property Timer agrupador: Timer {
+        interval: 30; repeat: false
+        onTriggered: ventanas.refrescar()
+    }
+    // Geometria final tras la animacion de abrir/maximizar.
+    property Timer diferido: Timer {
+        interval: 280; repeat: false
+        onTriggered: ventanas.refrescar()
+    }
+    property Connections eventos: Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            var nombre = event.name
+            if (nombre === "closewindow")
+                ventanas.olvidarCerrada(event.data)
+            var relevantes = ["openwindow", "closewindow", "movewindow",
+                "movewindowv2", "fullscreen", "changefloatingmode",
+                "activewindow", "activewindowv2", "workspace",
+                "workspacev2", "focusedmon", "windowtitle",
+                "windowtitlev2", "pin", "minimize", "activespecial"]
+            if (relevantes.indexOf(nombre) < 0) return
+            ventanas.refrescarPronto()
+            if (nombre === "openwindow" || nombre === "fullscreen"
+                    || nombre === "changefloatingmode")
+                ventanas.diferido.restart()
+        }
     }
 
     property Process lector: Process {
@@ -36,6 +106,12 @@ QtObject {
             onStreamFinished: {
                 var lista = []
                 try { lista = JSON.parse(text) } catch (e) { lista = [] }
+                var ahora = Date.now()
+                lista = lista.filter(function (c) {
+                    var t = ventanas.cerradasRecientes[
+                        ventanas.claveDireccion(c.address)]
+                    return !(t && ahora - t < 3000)
+                })
                 var partes = []
                 var geos = []
                 var act = null
@@ -73,6 +149,10 @@ QtObject {
                 if (nueva !== ventanas.firma) {
                     ventanas.firma = nueva
                     ventanas.clientes = lista
+                }
+                if (ventanas.pendiente) {
+                    ventanas.pendiente = false
+                    ventanas.refrescarPronto()
                 }
             }
         }
