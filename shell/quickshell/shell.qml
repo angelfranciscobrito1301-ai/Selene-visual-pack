@@ -38,6 +38,7 @@ ShellRoot {
     Reproductor {}
     Notificaciones { id: notificaciones }
     Procesos { id: procesos }
+    SelectorTemas { id: selectorTemas }
     Lanzador {
         id: lanzador
         onTiendaClicked: tienda.toggle()
@@ -82,6 +83,6 @@ ShellRoot {
         function aviso(): void { notificaciones.lanzarAviso() }
         function procesos(): void { procesos.toggle() }
         function ajustes(): void { ajustes.toggle() }
-        function temas(): void { ajustes.toggleTemas() }
+        function temas(): void { selectorTemas.toggle() }
     }
 }
