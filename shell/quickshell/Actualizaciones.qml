@@ -20,6 +20,9 @@ PanelWindow {
     property int ultimoAviso: 0
     property string visualDisponible: ""
     property bool comprobandoVisual: false
+    property bool visualPendiente: false
+    property bool visualCancelado: false
+    property bool archPendiente: false
     property bool errorVisual: false
     property bool instalandoVisual: false
     property string estadoVisual: ""
@@ -34,6 +37,8 @@ PanelWindow {
 
     function reconstruirCambios() {
         var lista = []
+        if (errorVisual)
+            lista.push("Pack visual: no se pudo comprobar (sin conexion o DNS). Toca Buscar de nuevo.")
         if (visualDisponible !== "") {
             lista.push("Pack visual Selene " +
                 (visualInstalada !== "" ? visualInstalada + " -> " : "") +
@@ -52,8 +57,11 @@ PanelWindow {
         cambios = lista
     }
 
-    function toggle() { abierto = !abierto; if (abierto) { comprobar(); comprobarVisual() } }
-    function comprobar() { if (!comprobando) { comprobando = true; lector.running = true } }
+    function toggle() { abierto = !abierto; if (abierto) { comprobar(true); comprobarVisual(true) } }
+    function comprobar(forzar) {
+        if (comprobando) { if (forzar) archPendiente = true; return }
+        comprobando = true; lector.running = true
+    }
 
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
@@ -71,8 +79,82 @@ PanelWindow {
         onTriggered: { ventana.comprobar(); ventana.comprobarVisual() }
     }
 
-    function comprobarVisual() {
-        if (!comprobandoVisual) { comprobandoVisual = true; lectorVisual.running = true }
+    function comprobarVisual(forzar) {
+        // 1 ene 2027 (Angel): Buscar de nuevo no mostraba el pack
+        // recien publicado y --check en terminal si. Dos huecos:
+        // (1) si ya habia una comprobacion en curso, el clic se
+        // perdia; ahora queda en cola y se repite al terminar.
+        // (2) el lector leia el json de estado sin borrarlo: si
+        // --check fallaba en silencio (script pre-16), el panel
+        // releia el estado viejo y afirmaba "sin cambios".
+        if (comprobandoVisual) { if (forzar) visualPendiente = true; return }
+        comprobandoVisual = true
+        lectorVisual.running = true
+    }
+    // Aplica la salida del lector: json de estado fresco, o la
+    // linea que imprime --check si el json no aparecio. Cualquier
+    // otra cosa es error visible, nunca "al dia" inventado.
+    function aplicarEstadoVisual(texto) {
+        var t = (texto || "").trim()
+        if (t !== "" && t !== "ERROR") {
+            try {
+                var ini = t.indexOf("{"), fin = t.lastIndexOf("}")
+                var e = JSON.parse(t.substring(ini, fin + 1))
+                errorVisual = false
+                visualDisponible = e.hay_actualizacion
+                    ? (e.version_disponible || "") : ""
+                visualNotas = e.hay_actualizacion ? (e.notas || "") : ""
+                visualInstalada = e.version_instalada || visualInstalada
+                reconstruirCambios()
+                return
+            } catch (err) {}
+            var m = t.match(/Pack visual ([0-9.]+) disponible \(instalada: ([0-9.]*)\)/)
+            if (m) {
+                errorVisual = false
+                visualDisponible = m[1]
+                visualNotas = ""
+                if (m[2] !== "") visualInstalada = m[2]
+                reconstruirCambios()
+                return
+            }
+            m = t.match(/Pack visual al dia \(instalada: ([0-9.]*)\)/)
+            if (m) {
+                errorVisual = false
+                visualDisponible = ""
+                visualNotas = ""
+                if (m[1] !== "") visualInstalada = m[1]
+                reconstruirCambios()
+                return
+            }
+        }
+        errorVisual = true
+        visualDisponible = ""
+        visualNotas = ""
+        reconstruirCambios()
+    }
+    // Si el lector se cuelga, el panel no queda "buscando" para
+    // siempre ni bloquea los siguientes Buscar de nuevo.
+    Timer {
+        id: vigilanteVisual
+        interval: 25000
+        running: ventana.comprobandoVisual
+        repeat: false
+        onTriggered: {
+            ventana.visualCancelado = true
+            lectorVisual.running = false
+            ventana.comprobandoVisual = false
+            ventana.aplicarEstadoVisual("ERROR")
+            if (ventana.visualPendiente) {
+                ventana.visualPendiente = false
+                reintentoVisual.start()
+            }
+        }
+    }
+    Timer {
+        id: reintentoVisual
+        interval: 1000
+        repeat: false
+        onTriggered: ventana.comprobarVisual(true)
     }
     // Pack visual desde el GitHub de Angel: busca solo al abrir y se
     // instala desde este panel, sin terminal ni comandos. El clic en
@@ -80,24 +162,24 @@ PanelWindow {
     Process {
         id: lectorVisual
         command: ["bash", "-c",
-            "if selene-actualizar-visual --check >/dev/null 2>&1; then " +
-            "cat ~/.cache/selene/actualizacion-visual.json 2>/dev/null; else echo ERROR; fi"]
+            "estado=\"${XDG_CACHE_HOME:-$HOME/.cache}/selene/actualizacion-visual.json\"; " +
+            "rm -f \"$estado\"; " +
+            "salida=$(selene-actualizar-visual --check 2>&1); rc=$?; " +
+            "if [ -r \"$estado\" ]; then cat \"$estado\"; " +
+            "elif [ $rc -ne 0 ]; then echo ERROR; " +
+            "else printf '%s' \"$salida\"; fi"]
         stdout: StdioCollector {
             onStreamFinished: {
-                ventana.comprobandoVisual = false
-                ventana.errorVisual = text.trim() === "ERROR"
-                try {
-                    var e = JSON.parse(text)
-                    ventana.visualDisponible = e.hay_actualizacion
-                        ? e.version_disponible : ""
-                    ventana.visualNotas = e.hay_actualizacion
-                        ? (e.notas || "") : ""
-                    ventana.visualInstalada = e.version_instalada || ""
-                } catch (err) {
-                    ventana.visualDisponible = ""
-                    ventana.visualNotas = ""
+                if (ventana.visualCancelado) {
+                    ventana.visualCancelado = false
+                    return
                 }
-                ventana.reconstruirCambios()
+                ventana.comprobandoVisual = false
+                ventana.aplicarEstadoVisual(text)
+                if (ventana.visualPendiente) {
+                    ventana.visualPendiente = false
+                    Qt.callLater(function() { ventana.comprobarVisual(true) })
+                }
             }
         }
     }
@@ -116,7 +198,7 @@ PanelWindow {
                 } else {
                     ventana.estadoVisual = "No se pudo instalar. Revisa tu conexion y prueba de nuevo."
                 }
-                ventana.comprobarVisual()
+                ventana.comprobarVisual(true)
             }
         }
     }
@@ -162,6 +244,10 @@ PanelWindow {
                     Quickshell.execDetached(["notify-send", "Selene OS",
                         lineas.length + " actualización(es) disponible(s) desde Arch. " +
                         "Ábrelas cuando quieras; nada se instala sin tu permiso."])
+                }
+                if (ventana.archPendiente) {
+                    ventana.archPendiente = false
+                    Qt.callLater(function() { ventana.comprobar(true) })
                 }
             }
         }
@@ -368,13 +454,14 @@ PanelWindow {
                     border.color: Theme.borde; border.width: 1
                     Text {
                         anchors.centerIn: parent
-                        text: "Buscar de nuevo"
+                        text: (ventana.comprobando || ventana.comprobandoVisual)
+                              ? "Buscando…" : "Buscar de nuevo"
                         color: Theme.textoSuave
                         font { family: Theme.fuente; pixelSize: 15 }
                     }
                     MouseArea {
                         anchors.fill: parent
-                        onClicked: { ventana.comprobar(); ventana.comprobarVisual() }
+                        onClicked: { ventana.comprobar(true); ventana.comprobarVisual(true) }
                     }
                 }
             }
