@@ -20,13 +20,6 @@ import Quickshell.Io
 // v3.23 (Angel): al pasar el mouse NO se pone borde ni fondo de
 // color sobre el icono; el icono solo se agranda un poquito (1.15)
 // sin cubrir a los vecinos.
-// v3.35 (Angel, foto Samsung con Firefox): ocultado inteligente.
-// Si una ventana del escritorio activo tapa la pastilla, el dock
-// se desliza fuera de la pantalla y deja solo una franja de 4 px
-// en el borde; al tocar ese borde con el mouse reaparece, y se
-// vuelve a esconder al apartar el mouse. En el escritorio vacio
-// (ninguna ventana lo tapa) queda visible como siempre. Se puede
-// apagar en Ajustes > Barra y dock.
 PanelWindow {
     id: dock
     readonly property bool aLaDerecha: Preferencias.dockPosicion === "derecha"
@@ -34,52 +27,16 @@ PanelWindow {
         left: !dock.aLaDerecha; right: dock.aLaDerecha
         top: true; bottom: true
     }
-    // Sin margen de superficie: la pastilla lleva su propio margen
-    // de 10 px, asi la franja de revelado toca el borde real de la
-    // pantalla (con margen de superficie quedaba a 10 px y el
-    // mouse pegado al borde no la tocaba).
+    margins { left: 10; right: 10 }
     implicitWidth: 264
     // Superficie ancha para que el tooltip no se recorte; la mascara
     // limita el clic a la pastilla del dock y, al pasar el mouse, a
     // la franja del tooltip. Sin mascara, el resto es transparente
-    // pero bloquearia el clic derecho del escritorio. Oculto, la
-    // mascara es solo la franja de 4 px del borde: el resto del
-    // clic llega a la ventana que tapa el dock (Firefox).
+    // pero bloquearia el clic derecho del escritorio.
     mask: Region {
-        x: dock.oculto ? (dock.aLaDerecha ? 264 - 4 : 0)
-            : dock.aLaDerecha && dock.hover < 0 && dock.hoverVentana < 0 ? 264 - 76 : 0; y: 0
-        width: dock.oculto ? 4
-            : dock.hover >= 0 || dock.hoverVentana >= 0 ? 264 : 76
+        x: dock.aLaDerecha && dock.hover < 0 && dock.hoverVentana < 0 ? 264 - 76 : 0; y: 0
+        width: dock.hover >= 0 || dock.hoverVentana >= 0 ? 264 : 76
         height: dock.height
-    }
-
-    // ---- Ocultado inteligente (v3.35) ----
-    property bool revelado: false
-    readonly property bool cubierto: {
-        if (!Preferencias.dockOcultadoInteligente) return false
-        var act = Ventanas.activa
-        if (!act || !act.workspace) return false
-        var anchoPantalla = dock.screen ? dock.screen.width : 1366
-        var x1 = dock.aLaDerecha ? anchoPantalla - 76 : 0
-        var x2 = dock.aLaDerecha ? anchoPantalla : 76
-        var y1 = (dock.height - pastilla.height) / 2
-        var y2 = y1 + pastilla.height
-        var geos = Ventanas.geometrias
-        for (var i = 0; i < geos.length; i++) {
-            var g = geos[i]
-            if (g.minimizada || !g.mapped || g.hidden) continue
-            if (g.ws !== act.workspace.id) continue
-            if (g.x < x2 && g.x + g.w > x1 && g.y < y2 && g.y + g.h > y1)
-                return true
-        }
-        return false
-    }
-    readonly property bool oculto: dock.cubierto && !dock.revelado
-        && dock.hover < 0 && dock.hoverVentana < 0
-    Timer {
-        id: temporizadorOcultar
-        interval: 450
-        onTriggered: dock.revelado = false
     }
     color: "transparent"
     exclusiveZone: 0
@@ -210,31 +167,9 @@ PanelWindow {
         dock.refrescar()
     }
 
-    // Franja del borde: tocarla con el mouse revela el dock oculto.
-    MouseArea {
-        anchors.left: dock.aLaDerecha ? undefined : parent.left
-        anchors.right: dock.aLaDerecha ? parent.right : undefined
-        anchors.top: parent.top; anchors.bottom: parent.bottom
-        width: 4
-        hoverEnabled: true
-        onEntered: { temporizadorOcultar.stop(); dock.revelado = true }
-        onExited: temporizadorOcultar.restart()
-    }
-
     Rectangle {
-        id: pastilla
         anchors.left: dock.aLaDerecha ? undefined : parent.left
         anchors.right: dock.aLaDerecha ? parent.right : undefined
-        // Visible: margen 10. Oculto: se desliza fuera (-76 deja la
-        // pastilla de 62 + margen 10 completamente fuera).
-        anchors.leftMargin: dock.oculto ? -76 : 10
-        anchors.rightMargin: dock.oculto ? -76 : 10
-        Behavior on anchors.leftMargin {
-            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-        }
-        Behavior on anchors.rightMargin {
-            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-        }
         anchors.verticalCenter: parent.verticalCenter
         width: 62
         height: columna.implicitHeight + 24
@@ -243,12 +178,6 @@ PanelWindow {
         border.color: Theme.borde
         border.width: 1
         Cristal {}
-        HoverHandler {
-            onHoveredChanged: {
-                if (hovered) { temporizadorOcultar.stop(); dock.revelado = true }
-                else temporizadorOcultar.restart()
-            }
-        }
 
         Column {
             id: columna
