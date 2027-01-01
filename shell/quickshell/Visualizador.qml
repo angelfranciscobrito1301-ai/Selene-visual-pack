@@ -9,9 +9,15 @@ import Quickshell.Io
 // para que ningun efecto cueste FPS.
 // Barras fijas (48) que solo cambian de altura: recrear objetos a
 // 30 fps hacia crecer la RAM en VM sin GPU (hallazgo 2026-12-24).
-// v3.29 rendimiento: cava a 12 fps (antes 20) y si hay silencio
-// 6 s el proceso se apaga y reintenta cada 15 s: en reposo no
-// gasta CPU ni calienta; con musica sigue continuo.
+// v3.29 rendimiento: cava a 12 fps (antes 20) y silencio sin gasto.
+// 1 ene 2027 (Angel): a veces habia DOS cava y consumo disparado.
+// Causa probable: el bucle bash anterior podia dejar cava huerfano
+// al apagar el Process en silencio o reiniciar la shell, y el
+// reintento levantaba otro. Ahora manda selene-cava.sh: flock de
+// instancia unica, mata huerfanos de la version anterior, no
+// arranca cava sin audio en reproduccion, lo apaga tras 6 s de
+// silencio o en Modo Juego, y lo limita (8 fps, nice, RSS 96 MiB).
+// QML ya no mata ni relanza el Process: solo pinta lo que llega.
 PanelWindow {
     WlrLayershell.layer: WlrLayer.Bottom
     id: viz
@@ -24,47 +30,45 @@ PanelWindow {
 
     property bool hayAudio: false
     property var valores: []
-    property int silencioSeg: 0
+    property int sinDatosSeg: 0
 
     Process {
         id: cava
         running: true
-        command: ["bash", "-c",
-            "command -v cava >/dev/null 2>&1 || exit 0; " +
-            "while true; do " +
-            "while [ -f \"${XDG_RUNTIME_DIR:-/tmp}/selene-modo-juego\" ]; do sleep 2; done; " +
-            "printf '[general]\\nbars=48\\nframerate=12\\n[output]\\nmethod=raw\\nraw_target=/dev/stdout\\ndata_format=ascii\\nascii_max_range=100\\n' > /tmp/selene-cava.conf; " +
-            "cava -p /tmp/selene-cava.conf; sleep 1; done"]
+        command: ["bash", Quickshell.env("HOME") + "/.config/hypr/selene-cava.sh"]
         stdout: SplitParser {
             splitMarker: "\n"
             onRead: data => {
+                if (data.trim() === "__SELENE_JUEGO__") {
+                    viz.hayAudio = false
+                    viz.valores = []
+                    return
+                }
                 var v = data.trim().split(";").filter(x => x !== "").map(x => parseFloat(x) || 0)
                 if (v.length > 0) {
+                    viz.sinDatosSeg = 0
                     viz.hayAudio = v.some(x => x > 2)
-                    if (viz.hayAudio) {
-                        viz.silencioSeg = 0
+                    if (viz.hayAudio)
                         viz.valores = v
-                    }
+                    else
+                        viz.valores = []
                 }
             }
         }
     }
 
+    // Solo oculta las barras si el supervisor deja de mandar datos;
+    // nunca mata ni relanza el proceso (eso creaba duplicados).
     Timer {
         interval: 1000; running: true; repeat: true
         onTriggered: {
-            if (cava.running && !viz.hayAudio) {
-                viz.silencioSeg++
-                if (viz.silencioSeg >= 6) {
-                    cava.running = false
-                    viz.silencioSeg = 0
-                    reintento.restart()
-                }
+            if (viz.hayAudio && ++viz.sinDatosSeg >= 3) {
+                viz.hayAudio = false
+                viz.valores = []
+                viz.sinDatosSeg = 0
             }
         }
     }
-    Timer { id: reintento; interval: 15000
-            onTriggered: cava.running = true }
 
     Row {
         anchors.bottom: parent.bottom

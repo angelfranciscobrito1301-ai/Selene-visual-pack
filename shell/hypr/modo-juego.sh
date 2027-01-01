@@ -17,7 +17,10 @@ activar() {
     touch "$ESTADO"
     hyprctl eval 'hl.config({ decoration = { blur = { enabled = false }, shadow = { enabled = false }, inactive_opacity = 1.0 }, animations = { enabled = false } })' >/dev/null 2>&1
     # cava y mpvpaper fuera: son los dos gastos constantes.
-    pkill -x cava 2>/dev/null
+    # Solo el cava de Selene (config propia), nunca uno del usuario;
+    # el supervisor selene-cava.sh tambien lo apaga al ver ESTADO.
+    pkill -f 'cava -p .*/selene-cava\.conf' 2>/dev/null
+    pkill -f '/tmp/selene-cava\.conf' 2>/dev/null
     [ -f "$FONDO" ] && bash "$FONDO" aplicar
     notify-send "Selene OS" "Modo Juego: efectos apagados, FPS primero" 2>/dev/null
 }
