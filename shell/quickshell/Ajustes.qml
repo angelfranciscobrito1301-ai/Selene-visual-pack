@@ -57,7 +57,7 @@ PanelWindow {
         return "es"
     }
     readonly property var textos: ({
-        es: { titulo: "Ajustes", apariencia: "Apariencia", dock: "Personalización",
+        es: { titulo: "Ajustes", apariencia: "Apariencia", dock: "Barra y dock",
               red: "Red", sonido: "Sonido", pantalla: "Pantalla",
               energia: "Energía", teclado: "Teclado e idioma",
               juego: "Modo Juego", sistema: "Sistema", acerca: "Acerca de",
@@ -142,7 +142,7 @@ PanelWindow {
               dashboardDesc: "Fecha, tema, widgets y sesión.",
               kernel: "Kernel", ram: "Memoria RAM", procesador: "Procesador",
               ramLibre: "disponible", noDisponible: "No disponible en este equipo" },
-        pt: { titulo: "Ajustes", apariencia: "Aparência", dock: "Personalização",
+        pt: { titulo: "Ajustes", apariencia: "Aparência", dock: "Barra e dock",
               red: "Rede", sonido: "Som", pantalla: "Tela",
               energia: "Energia", teclado: "Teclado e idioma",
               juego: "Modo Jogo", sistema: "Sistema", acerca: "Sobre",
@@ -227,7 +227,7 @@ PanelWindow {
               dashboardDesc: "Data, tema, widgets e sessão.",
               kernel: "Kernel", ram: "Memória RAM", procesador: "Processador",
               ramLibre: "disponível", noDisponible: "Não disponível neste equipamento" },
-        en: { titulo: "Settings", apariencia: "Appearance", dock: "Customization",
+        en: { titulo: "Settings", apariencia: "Appearance", dock: "Bar and dock",
               red: "Network", sonido: "Sound", pantalla: "Display",
               energia: "Power", teclado: "Keyboard and language",
               juego: "Game Mode", sistema: "System", acerca: "About",
@@ -990,6 +990,25 @@ PanelWindow {
                         anchors.fill: parent; spacing: 10
                         visible: ventana.seccion === "apariencia"
                         TituloSeccion { text: ventana.textos.selectorTemas }
+                        // v3.33: el modo edicion de la barra vivia
+                        // escondido en Personalizacion y Angel no lo
+                        // encontraba: boton visible aqui que salta a
+                        // esa seccion (posicion, transparencia, colores).
+                        Rectangle {
+                            Layout.fillWidth: true; height: 44; radius: 12
+                            color: Theme.acento2
+                            border.color: Theme.acento1; border.width: 1
+                            Text {
+                                anchors.centerIn: parent
+                                text: ventana.textos.modoEdicionBarra + "  ›"
+                                color: Theme.texto
+                                font { family: Theme.fuente; pixelSize: 15; bold: true }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: ventana.seccion = "dock"
+                            }
+                        }
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.fillHeight: true

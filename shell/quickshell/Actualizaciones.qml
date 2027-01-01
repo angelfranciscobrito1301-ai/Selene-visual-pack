@@ -26,6 +26,7 @@ PanelWindow {
     property string visualNotas: ""
     property string visualInstalada: ""
     property bool errorArch: false
+    property bool maximizado: false
     // Lista unica que ve el usuario: pack visual (con sus notas) y
     // paquetes de Arch. Antes la lista era solo de Arch, asi que con
     // un pack visual esperando decia "Sin cambios pendientes".
@@ -41,7 +42,7 @@ PanelWindow {
                 lista.push(visualNotas)
         }
         if (errorArch) {
-            lista.push("No se pudo comprobar Arch (sin conexion o error).")
+            lista.push("Arch: no se pudo comprobar esta vez. Toca Buscar de nuevo.")
         } else if (pendientes.length > 0) {
             lista.push("Arch: " + pendientes.length + " paquete(s)" +
                 (hayKernel ? " (incluye el kernel)" : ""))
@@ -77,58 +78,32 @@ PanelWindow {
     // instala desde este panel, sin terminal ni comandos. El clic en
     // "Instalar pack visual" es la confirmacion del usuario.
     Process {
-        id: lectorVisual
-        command: ["bash", "-c",
-            "if selene-actualizar-visual --check >/dev/null 2>&1; then " +
-            "cat ~/.cache/selene/actualizacion-visual.json 2>/dev/null; else echo ERROR; fi"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                ventana.comprobandoVisual = false
-                ventana.errorVisual = text.trim() === "ERROR"
-                try {
-                    var e = JSON.parse(text)
-                    ventana.visualDisponible = e.hay_actualizacion
-                        ? e.version_disponible : ""
-                    ventana.visualNotas = e.hay_actualizacion
-                        ? (e.notas || "") : ""
-                    ventana.visualInstalada = e.version_instalada || ""
-                } catch (err) {
-                    ventana.visualDisponible = ""
-                    ventana.visualNotas = ""
-                }
-                ventana.reconstruirCambios()
-            }
-        }
-    }
-    Process {
-        id: instaladorVisual
-        command: ["bash", "-c",
-            "printf 's\\n' | selene-actualizar-visual --instalar"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                ventana.instalandoVisual = false
-                if (text.indexOf("instalado") >= 0) {
-                    ventana.visualDisponible = ""
-                    ventana.visualNotas = ""
-                    ventana.reconstruirCambios()
-                    ventana.estadoVisual = "Pack visual instalado. La pantalla se recarga sola."
-                } else {
-                    ventana.estadoVisual = "No se pudo instalar. Revisa tu conexion y prueba de nuevo."
-                }
-                ventana.comprobarVisual()
-            }
-        }
-    }
-    Process {
         id: lector
+        // v3.33: la ISO no trae fakeroot y checkupdates muere sin el
+        // ("Cannot find the fakeroot binary", rc=1) aunque haya
+        // internet: ese era el falso "sin conexion". Ahora: 1) si
+        // hay fakeroot, checkupdates; 2) si no, descargar las bases
+        // core/extra(/multilib) del espejo a una carpeta temporal y
+        // pacman -Qu contra ella (fresco, sin root); 3) si eso
+        // falla, pacman -Qu con la base ya sincronizada. Solo si
+        // todo falla se marca error. El pack visual va aparte y
+        // nunca queda tapado por un fallo de Arch.
         command: ["bash", "-c",
-            "if command -v checkupdates >/dev/null 2>&1; then " +
-            "salida=$(checkupdates 2>/dev/null); rc=$?; " +
-            "if [ $rc -eq 0 ] || [ $rc -eq 2 ]; then printf '%s' \"$salida\"; " +
-            "else echo __ERROR_ARCH__; fi; " +
-            "else salida=$(pacman -Qu 2>/dev/null); rc=$?; " +
-            "if [ $rc -eq 0 ]; then printf '%s' \"$salida\"; " +
-            "else echo __ERROR_ARCH__; fi; fi"]
+            "if command -v checkupdates >/dev/null 2>&1 && command -v fakeroot >/dev/null 2>&1; then " +
+            "salida=$(checkupdates --nocolor 2>/dev/null); rc=$?; " +
+            "if [ $rc -eq 0 ] || [ $rc -eq 2 ]; then printf '%s' \"$salida\"; exit 0; fi; fi; " +
+            "mkdir -p \"${XDG_CACHE_HOME:-$HOME/.cache}\" 2>/dev/null; tmp=$(mktemp -d \"${XDG_CACHE_HOME:-$HOME/.cache}/selene-checkup.XXXXXX\" 2>/dev/null); " +
+            "if [ -n \"$tmp\" ]; then mkdir -p \"$tmp/sync\"; ln -s /var/lib/pacman/local \"$tmp/local\" 2>/dev/null; " +
+            "server=$(grep -m1 '^Server' /etc/pacman.d/mirrorlist 2>/dev/null | sed 's/^Server[[:space:]]*=[[:space:]]*//'); " +
+            "repos='core extra'; grep -q '^\\[multilib\\]' /etc/pacman.conf 2>/dev/null && repos='core extra multilib'; " +
+            "ok=1; for r in $repos; do url=$(printf '%s' \"$server\" | sed \"s|\\$repo|$r|g; s|\\$arch|$(uname -m)|g\"); " +
+            "curl -fsSL --max-time 25 -o \"$tmp/sync/$r.db\" \"$url/$r.db\" 2>/dev/null || ok=0; done; " +
+            "if [ $ok -eq 1 ]; then salida=$(pacman -Qu --dbpath \"$tmp\" 2>/dev/null); rc=$?; " +
+            "rm -rf \"$tmp\"; if [ $rc -eq 0 ] || { [ $rc -eq 1 ] && [ -z \"$salida\" ]; }; then printf '%s' \"$salida\"; exit 0; fi; " +
+            "else rm -rf \"$tmp\"; fi; fi; " +
+            "salida=$(pacman -Qu 2>/dev/null); rc=$?; " +
+            "if [ $rc -eq 0 ] || { [ $rc -eq 1 ] && [ -z \"$salida\" ]; }; then printf '%s' \"$salida\"; " +
+            "else echo __ERROR_ARCH__; fi"]
         stdout: StdioCollector {
             onStreamFinished: {
                 ventana.comprobando = false
@@ -136,9 +111,9 @@ PanelWindow {
                 var lineas = (text.trim() === "" || ventana.errorArch)
                     ? [] : text.trim().split("\n")
                 ventana.pendientes = lineas
-                ventana.reconstruirCambios()
                 ventana.hayKernel = lineas.some(l =>
                     l.startsWith("linux ") || l.startsWith("linux-headers "))
+                ventana.reconstruirCambios()
                 if (lineas.length > 0 && lineas.length !== ventana.ultimoAviso) {
                     ventana.ultimoAviso = lineas.length
                     Quickshell.execDetached(["notify-send", "Selene OS",
@@ -152,15 +127,42 @@ PanelWindow {
     MouseArea { anchors.fill: parent; onClicked: ventana.abierto = false }
     Rectangle {
         anchors.centerIn: parent
-        width: 720; height: 560
+        width: ventana.maximizado ? parent.width - 36 : 720
+        height: ventana.maximizado ? parent.height - 36 : 560
         radius: Theme.radio + 8
         color: Theme.panel
         border.color: Theme.borde; border.width: 1
         Cristal {}
         MouseArea { anchors.fill: parent }
-        CerrarBoton {
+        // Botones de ventana rojo/amarillo/verde en la esquina
+        // superior derecha, como el resto de Selene (Angel).
+        Row {
             anchors { top: parent.top; right: parent.right; margins: 16 }
-            onCerrar: ventana.abierto = false
+            spacing: 8
+            Repeater {
+                model: [
+                    { color: "#ff5f57", accion: "cerrar" },
+                    { color: "#febc2e", accion: "minimizar" },
+                    { color: "#28c840", accion: "maximizar" }
+                ]
+                Rectangle {
+                    required property var modelData
+                    width: 16; height: 16; radius: 8
+                    color: modelData.color
+                    border.color: "#40000000"; border.width: 1
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (modelData.accion === "cerrar")
+                                ventana.abierto = false
+                            else if (modelData.accion === "minimizar")
+                                ventana.abierto = false
+                            else
+                                ventana.maximizado = !ventana.maximizado
+                        }
+                    }
+                }
+            }
         }
         Column {
             anchors.fill: parent; anchors.margins: 24; spacing: 14
@@ -178,10 +180,12 @@ PanelWindow {
                       : ventana.visualDisponible !== "" && ventana.pendientes.length > 0
                         ? "Hay un pack visual de Selene y " + ventana.pendientes.length +
                           " paquete(s) de Arch por actualizar."
+                      : ventana.visualDisponible !== "" && ventana.errorArch
+                        ? "Hay un pack visual de Selene por instalar. Arch no se pudo comprobar esta vez."
                       : ventana.visualDisponible !== ""
                         ? "Hay un pack visual de Selene por instalar. Arch está al día."
                       : ventana.errorArch
-                        ? "No se pudo comprobar Arch. Revisa tu conexion y busca de nuevo."
+                        ? "No se pudo comprobar Arch esta vez. Toca Buscar de nuevo."
                         : ventana.pendientes.length + " paquete(s) por actualizar desde Arch" +
                           (ventana.hayKernel ? " — incluye el kernel." : ".")
                 color: Theme.acentoSuave
@@ -252,10 +256,11 @@ PanelWindow {
                 color: Theme.acento2
                 font { family: Theme.fuente; pixelSize: 14; bold: true }
             }
-            Row {
-                spacing: 12
+            Flow {
+                width: parent.width
+                spacing: 10
                 Rectangle {
-                    width: 220; height: 44; radius: 22
+                    width: 190; height: 44; radius: 22
                     color: ventana.pendientes.length > 0 ? Theme.acento1 : Theme.borde
                     Text {
                         anchors.centerIn: parent
@@ -300,7 +305,7 @@ PanelWindow {
                     }
                 }
                 Rectangle {
-                    width: 160; height: 44; radius: 22
+                    width: 130; height: 44; radius: 22
                     color: Theme.panelSolido
                     border.color: Theme.acento2; border.width: 1
                     Text {
@@ -315,7 +320,7 @@ PanelWindow {
                     }
                 }
                 Rectangle {
-                    width: 180; height: 44; radius: 22
+                    width: 170; height: 44; radius: 22
                     color: Theme.panelSolido
                     border.color: Theme.borde; border.width: 1
                     Text {

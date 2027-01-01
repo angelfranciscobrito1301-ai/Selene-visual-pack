@@ -42,9 +42,9 @@ PanelWindow {
     // v3.29 rendimiento: antes un bash con ~20 procesos (whoami,
     // date x2, df x2, uname x2, awk...) cada 2 s. Ahora lo estatico
     // (usuario, kernel, maquina) se lee UNA vez y lo dinamico cada
-    // 5 s con un solo awk sobre /proc (CPU se calcula contra la
-    // lectura anterior guardada, sin sleep ni procesos extra).
-    property var cpuAnterior: null
+    // 5 s sobre /proc. v3.33: CPU se mide en el propio script con
+    // dos lecturas de /proc/stat (como la version que si media);
+    // el calculo contra lectura anterior en QML dejaba CPU en --.
     Process {
         id: lectorEstatico
         running: true
@@ -68,7 +68,8 @@ PanelWindow {
         command: ["bash", "-c",
             "awk '{d=int($1/86400); h=int(($1%86400)/3600); m=int(($1%3600)/60); if(d>0) printf \"UP|%dd %dh %dm\n\",d,h,m; else printf \"UP|%dh %dm\n\",h,m}' /proc/uptime; " +
             "date '+DATE|%B %d, %Y%nTIME|%H:%M'; " +
-            "awk 'NR==1{printf \"STAT|%d %d\n\", $2+$3+$4, $2+$3+$4+$5+$6}' /proc/stat; " +
+            "read _ u1 n1 s1 i1 w1 _ < /proc/stat; sleep 0.25; read _ u2 n2 s2 i2 w2 _ < /proc/stat; " +
+            "awk -v du=$((u2+n2+s2-u1-n1-s1)) -v dt=$((u2+n2+s2+i2+w2-u1-n1-s1-i1-w1)) 'BEGIN{printf \"CPU|%d%%\n\", (dt>0?du*100/dt:0)}'; " +
             "awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} /SwapTotal/{st=$2} /SwapFree/{sf=$2} END{printf \"RAM|%d%%\n\", (t>0?(t-a)*100/t:0); printf \"SWAP|%d%%\n\", (st>0?(st-sf)*100/st:0)}' /proc/meminfo; " +
             "t=''; for f in /sys/class/hwmon/hwmon*/temp*_input /sys/class/thermal/thermal_zone*/temp; do [ -r \"$f\" ] && t=$(awk '{printf \"%.0f\", $1/1000}' \"$f\") && break; done; echo \"TEMP|${t:---}\"; " +
             "df -h /home / 2>/dev/null | awk 'NR==2{print \"HOME|\" $3} NR==3{print \"ROOT|\" $3}'; " +
@@ -82,18 +83,7 @@ PanelWindow {
                     if (q[0] === "UP") ventana.encendido = q[1]
                     else if (q[0] === "DATE") ventana.fecha = q[1]
                     else if (q[0] === "TIME") ventana.hora = q[1]
-                    else if (q[0] === "STAT") {
-                        var v = q[1].split(" ")
-                        var ocupado = parseFloat(v[0]) || 0
-                        var total = parseFloat(v[1]) || 0
-                        if (ventana.cpuAnterior) {
-                            var dt = total - ventana.cpuAnterior[1]
-                            var du = ocupado - ventana.cpuAnterior[0]
-                            ventana.cpu = (dt > 0
-                                ? Math.round(du * 100 / dt) : 0) + "%"
-                        }
-                        ventana.cpuAnterior = [ocupado, total]
-                    }
+                    else if (q[0] === "CPU") ventana.cpu = q[1]
                     else if (q[0] === "RAM") ventana.ram = q[1]
                     else if (q[0] === "SWAP") ventana.swap = q[1]
                     else if (q[0] === "TEMP") ventana.temp = q[1]
