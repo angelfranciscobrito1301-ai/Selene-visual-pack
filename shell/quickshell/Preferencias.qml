@@ -43,6 +43,10 @@ QtObject {
     // ---- Dock lateral ----
     property string dockPosicion: "izquierda" // izquierda | derecha
     property bool dockMagnificacion: true
+    // Ocultado inteligente (v3.35, Angel: Firefox abierto cubria el
+    // dock y no se ocultaba): si una ventana tapa el dock, se
+    // esconde y reaparece al tocar el borde de la pantalla.
+    property bool dockOcultadoInteligente: true
 
     // ---- Ventanas ----
     property string ventanasModo: "flotante" // flotante | mosaico
@@ -72,6 +76,7 @@ QtObject {
         barraEtiquetas = bool_("barraEtiquetas", false)
         reloj24h = bool_("reloj24h", true)
         dockMagnificacion = bool_("dockMagnificacion", true)
+        dockOcultadoInteligente = bool_("dockOcultadoInteligente", true)
         if (d.barraTamano) barraTamano = d.barraTamano
         if (["arriba", "abajo", "izquierda", "derecha", "central"]
                 .indexOf(d.barraPosicion) >= 0)

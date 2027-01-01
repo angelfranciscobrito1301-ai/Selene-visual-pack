@@ -80,6 +80,7 @@ PanelWindow {
               dockPosicion: "Posición del dock (siempre lateral)",
               izquierda: "Izquierda", derecha: "Derecha",
               magnificacion: "Magnificación al pasar el mouse",
+              dockOcultado: "Ocultado inteligente (se esconde si una ventana lo tapa)",
               notaDock: "Barra y dock se aplican al instante. Ventanas, cristal y esquinas al recargar; las ventanas ya abiertas conservan su modo.",
               barraSuperior: "Barra: iconos visibles",
               modoEdicionBarra: "Modo edición de la barra",
@@ -165,6 +166,7 @@ PanelWindow {
               dockPosicion: "Posição do dock (sempre lateral)",
               izquierda: "Esquerda", derecha: "Direita",
               magnificacion: "Ampliação ao passar o mouse",
+              dockOcultado: "Ocultação inteligente (esconde se uma janela o cobre)",
               notaDock: "Barra e dock aplicam na hora. Janelas, cristal e cantos ao recarregar; janelas já abertas mantêm o modo.",
               barraSuperior: "Barra: ícones visíveis",
               modoEdicionBarra: "Modo de edição da barra",
@@ -250,6 +252,7 @@ PanelWindow {
               dockPosicion: "Dock position (always on the side)",
               izquierda: "Left", derecha: "Right",
               magnificacion: "Magnify on hover",
+              dockOcultado: "Smart hide (hides when a window covers it)",
               notaDock: "Bar and dock apply instantly. Windows, crystal and corners on reload; already open windows keep their mode.",
               barraSuperior: "Bar: visible icons",
               modoEdicionBarra: "Bar edit mode",
@@ -374,6 +377,7 @@ PanelWindow {
 
     // ---- Preferencias persistentes (~/.config/selene/ajustes.json) ----
     property bool dockMagnificacion: true
+    property bool dockOcultadoInteligente: true
     property string dockPosicion: "izquierda"
     property string fondoElegido: ""
     property string tecladoElegido: ""
@@ -415,6 +419,7 @@ PanelWindow {
     function guardar() {
         var datos = {
             dockMagnificacion: dockMagnificacion,
+            dockOcultadoInteligente: dockOcultadoInteligente,
             dockPosicion: dockPosicion,
             fondo: fondoElegido,
             teclado: tecladoElegido,
@@ -588,6 +593,8 @@ PanelWindow {
                             var datos = JSON.parse(p.slice(1).join("|"))
                             if (datos.dockMagnificacion !== undefined)
                                 ventana.dockMagnificacion = datos.dockMagnificacion === true
+                            if (datos.dockOcultadoInteligente !== undefined)
+                                ventana.dockOcultadoInteligente = datos.dockOcultadoInteligente === true
                             if (datos.dockPosicion) ventana.dockPosicion = datos.dockPosicion
                             if (datos.fondo) ventana.fondoElegido = datos.fondo
                             if (datos.teclado) ventana.tecladoElegido = datos.teclado
@@ -1690,6 +1697,14 @@ PanelWindow {
                                 encendido: ventana.dockMagnificacion
                                 onAlternado: {
                                     ventana.dockMagnificacion = !ventana.dockMagnificacion
+                                    ventana.guardar()
+                                }
+                            }
+                            FilaInterruptor {
+                                etiqueta: ventana.textos.dockOcultado
+                                encendido: ventana.dockOcultadoInteligente
+                                onAlternado: {
+                                    ventana.dockOcultadoInteligente = !ventana.dockOcultadoInteligente
                                     ventana.guardar()
                                 }
                             }
