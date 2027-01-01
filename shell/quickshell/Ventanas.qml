@@ -16,10 +16,6 @@ QtObject {
     id: ventanas
 
     property var clientes: []
-    // Geometria de cada ventana, actualizada en CADA sondeo (v3.35,
-    // ocultado inteligente del dock): no entra en la firma, asi
-    // arrastrar una ventana no recrea los delegados del dock.
-    property var geometrias: []
     property var activa: null
     property int minimizadas: 0
     property string firma: ""
@@ -35,7 +31,6 @@ QtObject {
                 var lista = []
                 try { lista = JSON.parse(text) } catch (e) { lista = [] }
                 var partes = []
-                var geos = []
                 var act = null
                 var min = 0
                 for (var i = 0; i < lista.length; i++) {
@@ -47,23 +42,16 @@ QtObject {
                     c._activa = c.focusHistoryID === 0
                     if (c._minimizada) min++
                     if (c._activa && !c._minimizada) act = c
-                    geos.push({ address: c.address,
-                        x: c.at ? c.at[0] : 0, y: c.at ? c.at[1] : 0,
-                        w: c.size ? c.size[0] : 0, h: c.size ? c.size[1] : 0,
-                        ws: c.workspace ? c.workspace.id : -1,
-                        minimizada: c._minimizada,
-                        mapped: c.mapped !== false, hidden: c.hidden === true,
-                        fullscreen: c.fullscreen || 0 })
                     partes.push([c.address, c._clase, c._titulo,
                         c.workspace ? c.workspace.name : "",
-                        c.focusHistoryID, c.fullscreen].join("|"))
+                        c.focusHistoryID, c.fullscreen,
+                        c.mapped, c.hidden].join("|"))
                 }
                 var nueva = partes.join(";")
                 // La geometria no entra en la firma: arrastrar una
                 // ventana no recrea los delegados del dock, pero los
                 // botones siguen a la ventana activa en cada sondeo.
                 ventanas.activa = act
-                ventanas.geometrias = geos
                 ventanas.minimizadas = min
                 if (nueva !== ventanas.firma) {
                     ventanas.firma = nueva

@@ -110,7 +110,10 @@ PanelWindow {
         if (!clase) return r
         for (var i = 0; i < dock.clientes.length; i++) {
             var c = dock.clientes[i]
-            if ((c._clase || "").toLowerCase() !== clase.toLowerCase()) continue
+            var cc = (c._clase || "").toLowerCase(), cf = clase.toLowerCase()
+            // Clase real puede ser org.mozilla.firefox y la fija
+            // "firefox": coincidencia por sufijo, no solo exacta.
+            if (cc !== cf && !cc.endsWith("." + cf) && !cf.endsWith("." + cc)) continue
             r.cuenta++
             if (!r.abierta || (r.minimizada && !c._minimizada)) {
                 r.address = c.address; r.titulo = c._titulo || ""; r.minimizada = !!c._minimizada
@@ -172,7 +175,10 @@ PanelWindow {
         anchors.right: dock.aLaDerecha ? parent.right : undefined
         anchors.verticalCenter: parent.verticalCenter
         width: 62
-        height: columna.implicitHeight + 24
+        // Acotada a la pantalla: si hay muchas ventanas, la columna
+        // se escala para que abiertas/minimizadas nunca queden
+        // fuera del dock ni de la pantalla.
+        height: Math.min(columna.implicitHeight + 24, dock.height - 16)
         radius: 20
         color: Theme.panel
         border.color: Theme.borde
@@ -183,6 +189,8 @@ PanelWindow {
             id: columna
             anchors.centerIn: parent
             spacing: 10
+            scale: Math.min(1, (dock.height - 40)
+                            / Math.max(columna.implicitHeight, 1))
 
             Repeater {
                 model: dock.entradas
@@ -216,7 +224,7 @@ PanelWindow {
                             sourceClipRect: modelData.logo ? Qt.rect(90, 95, 330, 220) : Qt.rect(0, 0, 0, 0)
                             fillMode: Image.PreserveAspectFit
                             smooth: true
-                            opacity: modelData.minimizada ? 0.45 : 1.0
+                            opacity: modelData.minimizada ? 0.65 : 1.0
                         }
                         // Respaldo visible si el icono no carga: inicial
                         Text {
@@ -308,7 +316,7 @@ PanelWindow {
                             source: modelData.icono
                             fillMode: Image.PreserveAspectFit
                             smooth: true
-                            opacity: modelData.minimizada ? 0.45 : 1.0
+                            opacity: modelData.minimizada ? 0.65 : 1.0
                         }
                         Text {
                             anchors.centerIn: parent
