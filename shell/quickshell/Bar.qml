@@ -86,6 +86,47 @@ PanelWindow {
 
     property string wifiTexto: "Wi-Fi"
     property bool wifiActivo: false
+    property int wifiSenal: -1
+    // Icono segun intensidad real: 4/3/2/1 arcos; conectado sin
+    // porcentaje fiable = icono generico (nunca vacio ni 0% falso).
+    function wifiIcono() {
+        if (!wifiActivo) return "󰖪"
+        if (wifiSenal >= 75) return "󰤨"
+        if (wifiSenal >= 50) return "󰤥"
+        if (wifiSenal >= 25) return "󰤢"
+        if (wifiSenal >= 10) return "󰤟"
+        if (wifiSenal >= 0) return "󰤯"
+        return "󰖩"
+    }
+    // Parseo robusto nmcli: ACTIVE puede venir yes/si/* segun
+    // locale/version; SIGNAL 0 o vacio con conexion activa es
+    // "desconocido" (v3.36 mostraba vacio + 0%); SSID con dos
+    // puntos se respeta; sin SSID se usa el nombre de la conexion.
+    function wifiParsear(red, conexion) {
+        var ssid = "", senal = -1
+        for (var linea of (red || "").split("\n")) {
+            var p = linea.split(":")
+            if (p.length < 3) continue
+            var act = p[0].trim().toLowerCase()
+            if (act !== "yes" && act !== "si" && act !== "sí"
+                    && act !== "*" && act !== "true") continue
+            var s = parseInt(p[1])
+            senal = (!isNaN(s) && s > 0) ? Math.min(100, s) : -1
+            ssid = p.slice(2).join(":").replace(/\\:/g, ":").trim()
+            break
+        }
+        if (!ssid && conexion) {
+            for (var l2 of conexion.split("\n")) {
+                var q = l2.split(":")
+                if (q.length >= 2 && q[1].indexOf("wireless") >= 0) {
+                    ssid = q[0].trim(); break
+                }
+            }
+        }
+        bar.wifiSenal = bar.wifiActivo ? senal : -1
+        bar.wifiTexto = ssid ? ssid : "Wi-Fi"
+    }
+    property string _redCruda: ""
     property bool btActivo: false
     property int brilloPct: -1
 
@@ -95,7 +136,8 @@ PanelWindow {
         id: estado
         command: ["bash", "-c",
             "echo \"WIFI|$(nmcli -t -f STATE general 2>/dev/null)\"; " +
-            "echo \"SSID|$(nmcli -t -f ACTIVE,SSID dev wifi 2>/dev/null | awk -F: '$1==\\\"yes\\\"{print $2; exit}')\"; " +
+            "echo \"RED|$(nmcli -t -f ACTIVE,SIGNAL,SSID dev wifi list --rescan no 2>/dev/null | tr '\\n' ';')\"; " +
+            "echo \"CONEXION|$(nmcli -t -f NAME,TYPE connection show --active 2>/dev/null | tr '\\n' ';')\"; " +
             "echo \"BT|$(bluetoothctl show 2>/dev/null | awk '/Powered:/{print $2}')\"; " +
             "echo \"BRILLO|$(brightnessctl -m 2>/dev/null | awk -F, '{gsub(/%/,\"\",$4); print $4}')\""]
         stdout: StdioCollector {
@@ -103,7 +145,9 @@ PanelWindow {
                 for (var linea of text.trim().split("\n")) {
                     var p = linea.split("|")
                     if (p[0] === "WIFI") bar.wifiActivo = (p[1] || "").includes("connected")
-                    else if (p[0] === "SSID") bar.wifiTexto = p[1] ? p[1] : "Wi-Fi"
+                    else if (p[0] === "RED") bar._redCruda = p.slice(1).join("|").split(";").join("\n")
+                    else if (p[0] === "CONEXION") bar.wifiParsear(bar._redCruda || "",
+                        p.slice(1).join("|").split(";").join("\n"))
                     else if (p[0] === "BT") bar.btActivo = p[1] === "yes"
                     else if (p[0] === "BRILLO") bar.brilloPct = parseInt(p[1]) || -1
                 }
@@ -111,7 +155,7 @@ PanelWindow {
         }
     }
     Timer {
-        interval: 15000; running: true; repeat: true; triggeredOnStart: true
+        interval: 8000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: if (!estado.running) estado.running = true
     }
 
@@ -287,8 +331,8 @@ PanelWindow {
             BotonBarra {
                 visible: Preferencias.barraWifi
                 textoEtiqueta: bar.wifiTexto
-                etiqueta: bar.wifiActivo ? "󰖩" : "󰖪"
-                tooltip: bar.wifiActivo ? "Wi-Fi: " + bar.wifiTexto : "Wi-Fi sin conexión"
+                etiqueta: bar.wifiIcono()
+                tooltip: bar.wifiActivo ? "Wi-Fi: " + bar.wifiTexto + (bar.wifiSenal >= 0 ? " · " + bar.wifiSenal + "%" : "") : "Wi-Fi sin conexión"
                 activo: bar.wifiActivo
                 onPulsado: bar.controlesClicked()
             }
