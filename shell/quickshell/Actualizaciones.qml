@@ -78,6 +78,49 @@ PanelWindow {
     // instala desde este panel, sin terminal ni comandos. El clic en
     // "Instalar pack visual" es la confirmacion del usuario.
     Process {
+        id: lectorVisual
+        command: ["bash", "-c",
+            "if selene-actualizar-visual --check >/dev/null 2>&1; then " +
+            "cat ~/.cache/selene/actualizacion-visual.json 2>/dev/null; else echo ERROR; fi"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                ventana.comprobandoVisual = false
+                ventana.errorVisual = text.trim() === "ERROR"
+                try {
+                    var e = JSON.parse(text)
+                    ventana.visualDisponible = e.hay_actualizacion
+                        ? e.version_disponible : ""
+                    ventana.visualNotas = e.hay_actualizacion
+                        ? (e.notas || "") : ""
+                    ventana.visualInstalada = e.version_instalada || ""
+                } catch (err) {
+                    ventana.visualDisponible = ""
+                    ventana.visualNotas = ""
+                }
+                ventana.reconstruirCambios()
+            }
+        }
+    }
+    Process {
+        id: instaladorVisual
+        command: ["bash", "-c",
+            "printf 's\\n' | selene-actualizar-visual --instalar"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                ventana.instalandoVisual = false
+                if (text.indexOf("instalado") >= 0) {
+                    ventana.visualDisponible = ""
+                    ventana.visualNotas = ""
+                    ventana.reconstruirCambios()
+                    ventana.estadoVisual = "Pack visual instalado. La pantalla se recarga sola."
+                } else {
+                    ventana.estadoVisual = "No se pudo instalar. Revisa tu conexion y prueba de nuevo."
+                }
+                ventana.comprobarVisual()
+            }
+        }
+    }
+    Process {
         id: lector
         // v3.33: la ISO no trae fakeroot y checkupdates muere sin el
         // ("Cannot find the fakeroot binary", rc=1) aunque haya
