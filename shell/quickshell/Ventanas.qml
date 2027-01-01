@@ -52,7 +52,8 @@ QtObject {
                         w: c.size ? c.size[0] : 0, h: c.size ? c.size[1] : 0,
                         ws: c.workspace ? c.workspace.id : -1,
                         minimizada: c._minimizada,
-                        mapped: c.mapped !== false, hidden: c.hidden === true })
+                        mapped: c.mapped !== false, hidden: c.hidden === true,
+                        fullscreen: c.fullscreen || 0 })
                     partes.push([c.address, c._clase, c._titulo,
                         c.workspace ? c.workspace.name : "",
                         c.focusHistoryID, c.fullscreen].join("|"))
