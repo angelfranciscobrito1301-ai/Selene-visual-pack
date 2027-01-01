@@ -37,18 +37,22 @@ PanelWindow {
     // mascara solo abre la franja del tooltip al pasar el mouse.
     readonly property int altoZona: Math.round(42 * Preferencias.escalaBarra)
     readonly property int anchoZona: Math.round(56 * Preferencias.escalaBarra)
-    implicitWidth: vertical ? anchoZona + 46 : 0
-    implicitHeight: vertical ? 0 : altoZona + 46
+    implicitWidth: vertical ? (menuAbierto ? 280 : anchoZona + 46) : 0
+    implicitHeight: vertical ? 0 : (menuAbierto ? 280 : altoZona + 46)
     exclusiveZone: vertical ? anchoZona : altoZona
     mask: Region {
-        x: bar.vertical && bar.posicion === "derecha"
+        x: bar.menuAbierto ? 0
+           : bar.vertical && bar.posicion === "derecha"
            ? bar.width - (bar.tooltipTexto !== "" ? bar.anchoZona + 46 : bar.anchoZona) : 0
-        y: !bar.vertical && bar.posicion === "abajo"
+        y: bar.menuAbierto ? 0
+           : !bar.vertical && bar.posicion === "abajo"
            ? bar.height - (bar.tooltipTexto !== "" ? bar.altoZona + 46 : bar.altoZona) : 0
-        width: bar.vertical
+        width: bar.menuAbierto ? bar.width
+               : bar.vertical
                ? (bar.tooltipTexto !== "" ? bar.anchoZona + 46 : bar.anchoZona)
                : bar.width
-        height: bar.vertical ? bar.height
+        height: bar.menuAbierto ? bar.height
+                : bar.vertical ? bar.height
                 : (bar.tooltipTexto !== "" ? bar.altoZona + 46 : bar.altoZona)
     }
     color: "transparent"
@@ -83,6 +87,18 @@ PanelWindow {
     signal sesionClicked()
     signal notificacionesClicked()
     signal procesosClicked()
+    signal ajustesSeccion(string seccion)
+    // Menu contextual (clic derecho en zona vacia de la barra,
+    // borrador Carlos integrado dentro de la propia Bar: sin
+    // superficie nueva; la superficie crece solo con menu abierto)
+    property bool menuAbierto: false
+    property real menuX: 0
+    property real menuY: 0
+    function abrirMenu(x, y) {
+        menuX = Math.max(6, Math.min(x, bar.width - 226))
+        menuY = Math.max(6, Math.min(y, bar.height - 226))
+        menuAbierto = true
+    }
 
     property string wifiTexto: "Wi-Fi"
     property bool wifiActivo: false
@@ -229,6 +245,15 @@ PanelWindow {
                               bar.colorAcento.b,
                               0.25 + 0.75 * Preferencias.barraOpacidad / 100)
         border.width: 1
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.RightButton
+            onClicked: function(mouse) {
+                var p = fondoBarra.mapToItem(bar, mouse.x, mouse.y)
+                bar.abrirMenu(p.x, bar.vertical ? p.y
+                    : bar.posicion === "abajo" ? bar.height - 226 : 48)
+            }
+        }
 
         GridLayout {
             anchors.fill: parent
@@ -435,6 +460,56 @@ PanelWindow {
         }
     }
 
+    MouseArea {
+        anchors.fill: parent
+        visible: bar.menuAbierto
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: bar.menuAbierto = false
+    }
+    Rectangle {
+        visible: bar.menuAbierto
+        x: bar.menuX; y: bar.menuY
+        width: 220; height: columnaMenu.height + 16
+        radius: 12; color: Theme.panelSolido
+        border.color: Theme.borde; border.width: 1
+        focus: bar.menuAbierto
+        Keys.onEscapePressed: bar.menuAbierto = false
+        Column {
+            id: columnaMenu
+            anchors { left: parent.left; right: parent.right
+                      top: parent.top; margins: 8 }
+            spacing: 2
+            Repeater {
+                model: [
+                    { texto: "Editar barra", seccion: "dock" },
+                    { texto: "Posición", seccion: "dock" },
+                    { texto: "Transparencia", seccion: "dock" },
+                    { texto: "Colores / tema", seccion: "apariencia" },
+                    { texto: "Iconos visibles", seccion: "dock" },
+                    { texto: "Ajustes de Selene", seccion: "apariencia" }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    width: columnaMenu.width; height: 34; radius: 8
+                    color: zonaMenu.containsMouse ? Theme.panel : "transparent"
+                    Text {
+                        anchors.left: parent.left; anchors.leftMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.texto; color: Theme.texto
+                        font { family: Theme.fuente; pixelSize: 14 }
+                    }
+                    MouseArea {
+                        id: zonaMenu
+                        anchors.fill: parent; hoverEnabled: true
+                        onClicked: {
+                            bar.menuAbierto = false
+                            bar.ajustesSeccion(modelData.seccion)
+                        }
+                    }
+                }
+            }
+        }
+    }
     // Tooltip junto a la barra (debajo, encima o al lado segun la
     // posicion), centrado en el icono, sin salirse.
     Rectangle {

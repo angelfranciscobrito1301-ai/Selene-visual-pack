@@ -26,6 +26,7 @@ ShellRoot {
         onSesionClicked: sesion.toggle()
         onNotificacionesClicked: notificaciones.toggle()
         onProcesosClicked: procesos.toggle()
+        onAjustesSeccion: function(s) { ajustes.abrirSeccion(s) }
     }
     Dock {
         onMenuClicked: lanzador.toggle()

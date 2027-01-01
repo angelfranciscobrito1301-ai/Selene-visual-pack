@@ -46,6 +46,7 @@ PanelWindow {
         seccion = "apariencia"; abierto = true; refrescar()
     }
     function cerrar() { abierto = false }
+    function abrirSeccion(s) { seccion = s; abierto = true; refrescar() }
     function refrescar() { if (!lector.running) lector.running = true }
 
     // ---- Idioma ES/PT/EN (preferencia guardada o locale) ----
