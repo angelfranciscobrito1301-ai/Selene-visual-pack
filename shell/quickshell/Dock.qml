@@ -20,6 +20,17 @@ import Quickshell.Io
 // v3.23 (Angel): al pasar el mouse NO se pone borde ni fondo de
 // color sobre el icono; el icono solo se agranda un poquito (1.15)
 // sin cubrir a los vecinos.
+// v3.43 (Angel quiere probarlo): SOLO ocultado inteligente, sobre
+// la base confirmada (barra y dock volvieron, minimizadas visibles). Version
+// conservadora a proposito tras la shell caida de v3.35/v3.36:
+// sin Behavior sobre anchors, sin HoverHandler, sin quitar el
+// margen de superficie y sin tocar BotonesVentana. Si una ventana
+// del escritorio activo tapa la pastilla, esta se desvanece y la
+// mascara se reduce a una franja de 14 px en el borde (el clic
+// llega a la ventana, p. ej. Firefox); tocar la franja revela el
+// dock y apartar el mouse lo esconde a los 450 ms. Escritorio
+// vacio: visible como siempre. Interruptor en Ajustes > Barra y
+// dock (Preferencias.dockOcultadoInteligente, activo por defecto).
 PanelWindow {
     id: dock
     readonly property bool aLaDerecha: Preferencias.dockPosicion === "derecha"
@@ -34,10 +45,45 @@ PanelWindow {
     // la franja del tooltip. Sin mascara, el resto es transparente
     // pero bloquearia el clic derecho del escritorio.
     mask: Region {
-        x: dock.aLaDerecha && dock.hover < 0 && dock.hoverVentana < 0 ? 264 - 76 : 0; y: 0
-        width: dock.hover >= 0 || dock.hoverVentana >= 0 ? 264 : 76
+        x: dock.oculto ? (dock.aLaDerecha ? 264 - 14 : 0)
+            : dock.aLaDerecha && dock.hover < 0 && dock.hoverVentana < 0 ? 264 - 76 : 0; y: 0
+        width: dock.oculto ? 14
+            : dock.hover >= 0 || dock.hoverVentana >= 0 ? 264 : 76
         height: dock.height
     }
+
+    // ---- Ocultado inteligente (v3.43, solo esto) ----
+    property bool revelado: false
+    readonly property bool cubierto: {
+        if (!Preferencias.dockOcultadoInteligente) return false
+        var act = Ventanas.activa
+        if (!act || !act.workspace) return false
+        var geos = Ventanas.geometrias
+        if (!geos) return false
+        var anchoPantalla = dock.screen ? dock.screen.width : 1366
+        var x1 = dock.aLaDerecha ? anchoPantalla - 86 : 0
+        var x2 = dock.aLaDerecha ? anchoPantalla : 86
+        var alto = Math.max(pastilla.height, 1)
+        var y1 = (dock.height - alto) / 2
+        var y2 = y1 + alto
+        for (var i = 0; i < geos.length; i++) {
+            var g = geos[i]
+            if (g.minimizada || !g.mapped || g.hidden) continue
+            if (g.ws !== act.workspace.id) continue
+            if (g.x < x2 && g.x + g.w > x1 && g.y < y2 && g.y + g.h > y1)
+                return true
+        }
+        return false
+    }
+    readonly property bool oculto: dock.cubierto && !dock.revelado
+        && dock.hover < 0 && dock.hoverVentana < 0
+    Timer {
+        id: temporizadorOcultar
+        interval: 450
+        onTriggered: dock.revelado = false
+    }
+    function revelar() { temporizadorOcultar.stop(); dock.revelado = true }
+    function esconderPronto() { temporizadorOcultar.restart() }
     color: "transparent"
     exclusiveZone: 0
 
@@ -170,10 +216,26 @@ PanelWindow {
         dock.refrescar()
     }
 
+    // Franja del borde: tocarla con el mouse revela el dock oculto.
+    // Va antes de la pastilla para que los iconos reciban su hover
+    // cuando el dock esta visible.
+    MouseArea {
+        anchors.left: dock.aLaDerecha ? undefined : parent.left
+        anchors.right: dock.aLaDerecha ? parent.right : undefined
+        anchors.top: parent.top; anchors.bottom: parent.bottom
+        width: 14
+        hoverEnabled: true
+        onEntered: dock.revelar()
+        onExited: dock.esconderPronto()
+    }
+
     Rectangle {
+        id: pastilla
         anchors.left: dock.aLaDerecha ? undefined : parent.left
         anchors.right: dock.aLaDerecha ? parent.right : undefined
         anchors.verticalCenter: parent.verticalCenter
+        opacity: dock.oculto ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         width: 62
         // Acotada a la pantalla: si hay muchas ventanas, la columna
         // se escala para que abiertas/minimizadas nunca queden
@@ -266,8 +328,8 @@ PanelWindow {
                     MouseArea {
                         anchors.fill: parent
                         hoverEnabled: true
-                        onEntered: dock.hover = index
-                        onExited: if (dock.hover === index) dock.hover = -1
+                        onEntered: { dock.hover = index; dock.revelar() }
+                        onExited: { if (dock.hover === index) dock.hover = -1; dock.esconderPronto() }
                         onClicked: {
                             if (modelData.abierta && modelData.address)
                                 dock.restaurar(modelData.address, modelData.minimizada)
@@ -361,8 +423,8 @@ PanelWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onEntered: dock.hoverVentana = index
-                        onExited: if (dock.hoverVentana === index) dock.hoverVentana = -1
+                        onEntered: { dock.hoverVentana = index; dock.revelar() }
+                        onExited: { if (dock.hoverVentana === index) dock.hoverVentana = -1; dock.esconderPronto() }
                         onClicked: function(mouse) {
                             if (mouse.button === Qt.RightButton)
                                 dock.cerrar(modelData.address)
