@@ -113,7 +113,7 @@ PanelWindow {
             }
             Repeater {
                 model: [
-                    { accion: "bloquear",  icono: "\uf033e", etiqueta: ventana.textos.bloquear },
+                    { accion: "bloquear",  icono: "󰌾", etiqueta: ventana.textos.bloquear },
                     { accion: "salir",     icono: "󰍃", etiqueta: ventana.textos.salir },
                     { accion: "suspender", icono: "󰤄", etiqueta: ventana.textos.suspender },
                     { accion: "reiniciar", icono: "󰜉", etiqueta: ventana.textos.reiniciar },
