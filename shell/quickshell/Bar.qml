@@ -86,24 +86,34 @@ PanelWindow {
 
     property string wifiTexto: "Wi-Fi"
     property bool wifiActivo: false
+    property int wifiSenal: -1
+    // Icono segun intensidad real (v3.36): 4/3/2/1 arcos o vacio.
+    function wifiIcono() {
+        if (!wifiActivo) return "󰖪"
+        if (wifiSenal >= 75) return "󰤨"
+        if (wifiSenal >= 50) return "󰤥"
+        if (wifiSenal >= 25) return "󰤢"
+        if (wifiSenal >= 10) return "󰤟"
+        return "󰤯"
+    }
     property bool btActivo: false
     property int brilloPct: -1
 
-    // Estado real de red/bluetooth/brillo, refrescado cada 15 s
+    // Estado real de red/bluetooth/brillo, refrescado cada 8 s
     // (v3.29 rendimiento: nmcli/bluetoothctl no necesitan mas).
     Process {
         id: estado
         command: ["bash", "-c",
             "echo \"WIFI|$(nmcli -t -f STATE general 2>/dev/null)\"; " +
-            "echo \"SSID|$(nmcli -t -f ACTIVE,SSID dev wifi 2>/dev/null | awk -F: '$1==\\\"yes\\\"{print $2; exit}')\"; " +
+            "echo \"RED|$(nmcli -t -f ACTIVE,SIGNAL,SSID dev wifi 2>/dev/null | awk -F: '$1~/^yes$/{c=sprintf(\"%c\",58); i=index($0,c); r=substr($0,i+1); j=index(r,c); print substr(r,1,j-1) \"|\" substr(r,j+1); exit}')\"; " +
             "echo \"BT|$(bluetoothctl show 2>/dev/null | awk '/Powered:/{print $2}')\"; " +
             "echo \"BRILLO|$(brightnessctl -m 2>/dev/null | awk -F, '{gsub(/%/,\"\",$4); print $4}')\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 for (var linea of text.trim().split("\n")) {
                     var p = linea.split("|")
-                    if (p[0] === "WIFI") bar.wifiActivo = (p[1] || "").includes("connected")
-                    else if (p[0] === "SSID") bar.wifiTexto = p[1] ? p[1] : "Wi-Fi"
+                    if (p[0] === "WIFI") { bar.wifiActivo = (p[1] || "").includes("connected"); if (!bar.wifiActivo) bar.wifiSenal = -1 }
+                    else if (p[0] === "RED") { bar.wifiSenal = parseInt(p[1]); if (isNaN(bar.wifiSenal)) bar.wifiSenal = -1; bar.wifiTexto = p[2] ? p.slice(2).join("|") : "Wi-Fi" }
                     else if (p[0] === "BT") bar.btActivo = p[1] === "yes"
                     else if (p[0] === "BRILLO") bar.brilloPct = parseInt(p[1]) || -1
                 }
@@ -111,7 +121,7 @@ PanelWindow {
         }
     }
     Timer {
-        interval: 15000; running: true; repeat: true; triggeredOnStart: true
+        interval: 8000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: if (!estado.running) estado.running = true
     }
 
@@ -287,8 +297,8 @@ PanelWindow {
             BotonBarra {
                 visible: Preferencias.barraWifi
                 textoEtiqueta: bar.wifiTexto
-                etiqueta: bar.wifiActivo ? "󰖩" : "󰖪"
-                tooltip: bar.wifiActivo ? "Wi-Fi: " + bar.wifiTexto : "Wi-Fi sin conexión"
+                etiqueta: bar.wifiIcono()
+                tooltip: bar.wifiActivo ? "Wi-Fi: " + bar.wifiTexto + (bar.wifiSenal >= 0 ? " · " + bar.wifiSenal + "%" : "") : "Wi-Fi sin conexión"
                 activo: bar.wifiActivo
                 onPulsado: bar.controlesClicked()
             }
