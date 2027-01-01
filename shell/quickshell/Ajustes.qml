@@ -31,6 +31,7 @@ import Quickshell.Io
 PanelWindow {
     id: ventana
     property bool abierto: false
+    property bool maximizado: false
     property string seccion: "apariencia"
 
     signal actualizacionesClicked()
@@ -888,8 +889,8 @@ PanelWindow {
         // Pantalla completa por seccion (orden Angel 31 dic 2026):
         // cada seccion abre su pantalla entera, no una pestanita.
         anchors.fill: parent
-        anchors.margins: 18
-        radius: Theme.radio + 8
+        anchors.margins: ventana.maximizado ? 0 : 18
+        radius: ventana.maximizado ? 0 : Theme.radio + 8
         color: Theme.panel
         border.color: Theme.borde; border.width: 1
         Cristal {}
@@ -913,7 +914,35 @@ PanelWindow {
                     font { family: Theme.fuente; pixelSize: 22; bold: true }
                 }
                 Item { Layout.fillWidth: true }
-                CerrarBoton { onCerrar: ventana.cerrar() }
+                // Trio rojo/amarillo/verde como Actualizaciones:
+                // Ajustes es panel propio (no cliente Hyprland),
+                // por eso solo tenia la X de CerrarBoton.
+                Row {
+                    spacing: 8
+                    Repeater {
+                        model: [
+                            { color: "#ff5f57", accion: "cerrar" },
+                            { color: "#febc2e", accion: "minimizar" },
+                            { color: "#28c840", accion: "maximizar" }
+                        ]
+                        Rectangle {
+                            required property var modelData
+                            width: 20; height: 20; radius: 10
+                            color: modelData.color
+                            border.color: "#66ffffff"; border.width: 1
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (modelData.accion === "maximizar")
+                                        ventana.maximizado = !ventana.maximizado
+                                    else
+                                        ventana.cerrar()
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             RowLayout {

@@ -1,97 +1,55 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Io
 
-// Botones de ventana Selene (28 dic 2026, pedido de Angel tras la
-// prueba fisica v3.4): Hyprland no dibuja barra de titulo, asi que
-// ninguna app (kitty, Firefox, Thunar...) tenia botones de
-// minimizar/maximizar/cerrar con el raton. Esta pastilla flotante
-// aparece pegada a la esquina superior derecha DE LA VENTANA ACTIVA
-// (geometria at/size de hyprctl activewindow, correccion 31 dic 2026:
-// antes estaba anclada a la esquina de la pantalla con margen fijo y
-// en la foto de Angel flotaba dentro del contenido, lejos de la
-// esquina de la ventana) y actua sobre ella con hyprctl:
-//   —  minimizar: manda la ventana a special:minimizadas
-//   ▢  maximizar/restaurar: fullscreen 1 (maximize de Hyprland)
-//   ✕  cerrar: killactive
-// Si hay ventanas minimizadas, la pastilla muestra cuantas y al
-// tocar ese chip las trae de vuelta (togglespecialworkspace).
-// En pantalla completa real (juego) se oculta: cero costo gamer.
+// Botones fijos por ventana (candidata sin publicar, 1 ene 2027).
+// Causa de "solo una X": v3.37 tiene UNA pastilla que sigue a la
+// ventana activa; las demas ventanas solo muestran lo que dibuja
+// cada app (muchas, solo su X de CSD) y los paneles propios de
+// Selene no son clientes de Hyprland. Aqui cada ventana del
+// escritorio activo tiene su fila rojo/amarillo/verde + asa.
+//
+// Seguridad tras v3.35: NO se repite su estructura. La raiz sigue
+// siendo UN PanelWindow como en v3.37 (no Item + Variants de
+// PanelWindows, una superficie por ventana). Una sola superficie
+// transparente a pantalla completa, filas como Items y mascara
+// Region solo sobre cada fila: fuera de los botones el click pasa
+// a la ventana de abajo. Sin sondeo propio: Ventanas (500 ms).
 PanelWindow {
     id: ventana
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "selene-botones-ventana"
-    // CORRECCION v3.17 (31 dic 2026, Angel: botones fuera de lugar):
-    // sin exclusionMode Ignore, el compositor desplazaba esta
-    // superficie hacia abajo por la zona exclusiva de la barra
-    // superior (42 px), asi que los margenes absolutos calculados
-    // desde hyprctl caian 42 px dentro del contenido de la ventana.
-    // Con Ignore los margenes son coordenadas reales de pantalla.
     exclusionMode: ExclusionMode.Ignore
-    // Anclada arriba-izquierda de la PANTALLA solo como sistema de
-    // coordenadas: los margenes se calculan desde la esquina superior
-    // derecha de la ventana activa, asi los botones quedan en su
-    // esquina (maximizada o flotante), nunca en medio del contenido.
-    anchors { top: true; left: true }
-    margins {
-        // 6 px bajo el borde superior real de la ventana activa.
-        top: geometriaValida ? Math.max(ventanaY + 6, 0) : 50
-        // Borde derecho de los botones a 16 px del borde derecho de
-        // la ventana (8 de margen + 8 de relleno interno de la fila).
-        left: geometriaValida
-            ? Math.max(ventanaX + ventanaAncho - implicitWidth - 8, 0)
-            : 12
-    }
-    implicitWidth: fila.implicitWidth + 16
-    implicitHeight: 34
+    anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     exclusiveZone: 0
-    visible: hayActiva || minimizadas > 0
+    visible: Ventanas.clientes.length > 0 || Ventanas.minimizadas > 0
+    mask: Region { regions: ventana.regiones }
 
-    property bool hayActiva: false
-    property bool pantallaCompleta: false
-    property int minimizadas: Ventanas.minimizadas
-    property string titulo: ""
-    // Geometria de la ventana activa (hyprctl activewindow: at/size).
-    // Se conserva la ultima valida: al minimizar, el chip de
-    // minimizadas queda donde estaba la ventana.
-    property bool geometriaValida: false
-    property int ventanaX: 0
-    property int ventanaY: 0
-    property int ventanaAncho: 0
-
-    // v3.29 rendimiento: sin sondeo propio. Antes bash + 2 hyprctl
-    // cada 300 ms; ahora la fuente unica Ventanas.qml (1 hyprctl
-    // cada 500 ms compartido con el dock). La geometria se conserva
-    // si no hay activa: el chip de minimizadas queda donde estaba.
-    property var activa: Ventanas.activa
-    onActivaChanged: {
-        var a = activa
-        pantallaCompleta = !!(a && a.fullscreen === 2)
-        hayActiva = !!(a && a._clase) && !pantallaCompleta
-        titulo = (a && a._titulo) ? a._titulo : ""
-        if (hayActiva && a.at && a.size && a.size[0] > 0 && a.size[1] > 0) {
-            ventanaX = a.at[0]
-            ventanaY = a.at[1]
-            ventanaAncho = a.size[0]
-            geometriaValida = true
+    property var regiones: []
+    function recogerRegiones() {
+        var lista = []
+        for (var i = 0; i < filas.count; i++) {
+            var f = filas.itemAt(i)
+            if (f) lista.push(f.region)
         }
+        if (chipMin.visible) lista.push(chipMin.region)
+        regiones = lista
     }
 
     function accion(expr) {
-        // Hyprland 0.57 lua: dispatch con expresion hl.dsp (keyword/dispatch clasico muertos)
         Quickshell.execDetached(["hyprctl", "dispatch", expr])
     }
+    // Arrastrar/maximizar actuan sobre la activa: enfocar ESA
+    // ventana primero, en la misma orden, para no tocar otra.
+    function enfocarY(addr, expr) {
+        Quickshell.execDetached(["bash", "-c",
+            "hyprctl dispatch 'hl.dsp.focus({ window = \"address:" + addr + "\" })'; "
+            + "hyprctl dispatch '" + expr + "'"])
+    }
 
-    // Botones de cristal del paquete de Carlos, corregidos:
-    // rojo/amarillo/verde en ese orden, sin burbuja grande detras.
-    // El cristal va en cada boton: color translucido, borde claro,
-    // brillo superior y blur de Hyprland solo detras del boton
-    // (layerrule selene-botones-ventana con ignorealpha).
     component BotonVentana: Rectangle {
         property string simbolo: ""
-        property bool peligro: false
         property color colorSuave: "#28c840"
         property color colorHover: "#58e875"
         signal pulsado()
@@ -104,7 +62,6 @@ PanelWindow {
         Behavior on scale {
             NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
         }
-        // Brillo superior del cristal.
         Rectangle {
             anchors { top: parent.top; left: parent.left; right: parent.right; margins: 2 }
             height: 6; radius: 4
@@ -126,84 +83,133 @@ PanelWindow {
         }
     }
 
-    // Sin burbuja ni pastilla: los tres botones van directos,
-    // integrados en la franja superior de la ventana.
-    Item {
-        anchors.fill: parent
-        Row {
-            id: fila
+    Repeater {
+        id: filas
+        model: Ventanas.clientes
+        onItemAdded: ventana.recogerRegiones()
+        onItemRemoved: Qt.callLater(ventana.recogerRegiones)
+        delegate: Item {
+            id: filaVentana
+            required property var modelData
+            readonly property string addr: modelData.address || ""
+            readonly property var geo: {
+                var gs = Ventanas.geometrias
+                for (var i = 0; i < gs.length; i++)
+                    if (gs[i].address === filaVentana.addr) return gs[i]
+                return null
+            }
+            readonly property bool esActiva: !!(Ventanas.activa
+                && Ventanas.activa.address === filaVentana.addr)
+            // No mostrar botones de una ventana tapada por otra mas
+            // al frente (focusHistoryID menor) sobre su esquina.
+            readonly property bool tapada: {
+                if (!geo) return true
+                var gs = Ventanas.geometrias
+                for (var i = 0; i < gs.length; i++) {
+                    var o = gs[i]
+                    if (o.address === filaVentana.addr || o.minimizada
+                            || o.focus >= geo.focus) continue
+                    if (x < o.x + o.w && x + width > o.x
+                            && y < o.y + o.h && y + height > o.y)
+                        return true
+                }
+                return false
+            }
+            readonly property bool mostrar: !!(geo && geo.mapped
+                && !geo.hidden && !geo.minimizada
+                && geo.fullscreen !== 2 && geo.w >= 180
+                && geo.ws === Ventanas.escritorioActivo && !tapada)
+
+            width: 114; height: 34
+            x: geo ? Math.max(geo.x + geo.w - width - 8, 0) : 0
+            y: geo ? Math.max(geo.y + 6, 0) : 0
+            visible: mostrar
+            opacity: esActiva ? 1.0 : 0.55
+            Behavior on opacity { NumberAnimation { duration: 160 } }
+            onVisibleChanged: ventana.recogerRegiones()
+
+            property Region region: Region {
+                x: filaVentana.x; y: filaVentana.y
+                width: filaVentana.visible ? filaVentana.width : 0
+                height: filaVentana.visible ? filaVentana.height : 0
+            }
+
+            Row {
+                anchors.centerIn: parent
+                spacing: 8
+                Rectangle {
+                    width: 30; height: 20; radius: 10
+                    color: ratonAsa.containsMouse ? "#5a4a8a" : "#33265c"
+                    opacity: 0.92
+                    border.color: "#66ffffff"; border.width: 1
+                    Text {
+                        anchors.centerIn: parent
+                        text: "⠿"
+                        color: "#ffffff"
+                        font { family: Theme.fuente; pixelSize: 13; bold: true }
+                    }
+                    MouseArea {
+                        id: ratonAsa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.SizeAllCursor
+                        onPressed: ventana.enfocarY(filaVentana.addr,
+                            'hl.dsp.window.drag()')
+                    }
+                }
+                BotonVentana {
+                    colorSuave: "#ff5f57"; colorHover: "#ff817b"
+                    simbolo: "✕"
+                    onPulsado: ventana.accion(
+                        'hl.dsp.window.close({ window = "address:'
+                        + filaVentana.addr + '" })')
+                }
+                BotonVentana {
+                    colorSuave: "#febc2e"; colorHover: "#ffd166"
+                    simbolo: "—"
+                    onPulsado: ventana.accion(
+                        'hl.dsp.window.move({ workspace = "special:minimizadas", silent = true, window = "address:'
+                        + filaVentana.addr + '" })')
+                }
+                BotonVentana {
+                    colorSuave: "#28c840"; colorHover: "#58e875"
+                    simbolo: "▢"
+                    onPulsado: ventana.enfocarY(filaVentana.addr,
+                        'hl.dsp.window.fullscreen({ mode = "maximized" })')
+                }
+            }
+        }
+    }
+
+    // Chip de minimizadas, misma superficie.
+    Rectangle {
+        id: chipMin
+        anchors { top: parent.top; right: parent.right }
+        anchors.topMargin: 50; anchors.rightMargin: 12
+        width: etiquetaMin.implicitWidth + 18; height: 32; radius: 9
+        visible: Ventanas.minimizadas > 0
+        color: ratonMin.containsMouse ? Theme.acento1 : Theme.panelSolido
+        border.color: Theme.borde; border.width: 1
+        onVisibleChanged: ventana.recogerRegiones()
+        property Region region: Region {
+            x: chipMin.x; y: chipMin.y
+            width: chipMin.visible ? chipMin.width : 0
+            height: chipMin.visible ? chipMin.height : 0
+        }
+        Text {
+            id: etiquetaMin
             anchors.centerIn: parent
-            spacing: 8
-            // Chip de minimizadas: tocar trae la ventana de vuelta
-            Rectangle {
-                visible: ventana.minimizadas > 0
-                width: etiquetaMin.implicitWidth + 18; height: 32; radius: 9
-                color: ratonMin.containsMouse ? Theme.acento1 : Theme.panelSolido
-                border.color: Theme.borde; border.width: 1
-                Text {
-                    id: etiquetaMin
-                    anchors.centerIn: parent
-                    text: "▾ Minimizada" + (ventana.minimizadas > 1
-                        ? "s (" + ventana.minimizadas + ")" : "")
-                    color: Theme.texto
-                    font { family: Theme.fuente; pixelSize: 12; bold: true }
-                }
-                MouseArea {
-                    id: ratonMin
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: ventana.accion('hl.dsp.workspace.toggle_special("minimizadas")')
-                }
-            }
-            // Asa de arrastre (v3.17, Angel: las ventanas no se
-            // dejaban arrastrar): Hyprland no dibuja barra de titulo
-            // y arrastrar el contenido de kitty/Steam no mueve la
-            // ventana. Mantener presionada esta asa y mover el raton
-            // arrastra la ventana activa, sin teclas. ALT+arrastrar
-            // y SUPER+arrastrar siguen valiendo en cualquier punto.
-            Rectangle {
-                visible: ventana.hayActiva
-                width: 30; height: 20; radius: 10
-                color: ratonAsa.containsMouse ? "#5a4a8a" : "#33265c"
-                opacity: 0.92
-                border.color: "#66ffffff"; border.width: 1
-                Text {
-                    anchors.centerIn: parent
-                    text: "⠿"
-                    color: "#ffffff"
-                    font { family: Theme.fuente; pixelSize: 13; bold: true }
-                }
-                MouseArea {
-                    id: ratonAsa
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.SizeAllCursor
-                    onPressed: ventana.accion('hl.dsp.window.drag()')
-                }
-            }
-            BotonVentana {
-                visible: ventana.hayActiva
-                colorSuave: "#ff5f57"
-                colorHover: "#ff817b"
-                simbolo: "✕"
-                peligro: true
-                onPulsado: ventana.accion('hl.dsp.window.close()')
-            }
-            BotonVentana {
-                visible: ventana.hayActiva
-                colorSuave: "#febc2e"
-                colorHover: "#ffd166"
-                simbolo: "—"
-                onPulsado: ventana.accion(
-                    'hl.dsp.window.move({ workspace = "special:minimizadas", silent = true })')
-            }
-            BotonVentana {
-                visible: ventana.hayActiva
-                colorSuave: "#28c840"
-                colorHover: "#58e875"
-                simbolo: "▢"
-                onPulsado: ventana.accion('hl.dsp.window.fullscreen({ mode = "maximized" })')
-            }
+            text: "▾ Minimizada" + (Ventanas.minimizadas > 1
+                ? "s (" + Ventanas.minimizadas + ")" : "")
+            color: Theme.texto
+            font { family: Theme.fuente; pixelSize: 12; bold: true }
+        }
+        MouseArea {
+            id: ratonMin
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: ventana.accion(
+                'hl.dsp.workspace.toggle_special("minimizadas")')
         }
     }
 }

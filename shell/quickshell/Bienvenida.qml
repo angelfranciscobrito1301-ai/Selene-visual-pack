@@ -10,6 +10,7 @@ import Quickshell.Wayland
 PanelWindow {
     id: ventana
     property bool abierto: false
+    property bool maximizado: false
     property string perfil: "principiante"
     function toggle() { abierto = !abierto }
     anchors { top: true; bottom: true; left: true; right: true }
@@ -22,15 +23,22 @@ PanelWindow {
     MouseArea { anchors.fill: parent; onClicked: ventana.abierto = false }
     Rectangle {
         anchors.centerIn: parent
-        width: 720; height: 520
-        radius: Theme.radio + 8
+        width: ventana.maximizado ? parent.width - 36 : Math.min(720, parent.width - 36)
+        height: ventana.maximizado ? parent.height - 36 : Math.min(520, parent.height - 36)
+        radius: ventana.maximizado ? 0 : Theme.radio + 8
         color: Theme.panel
         border.color: Theme.borde; border.width: 1
         Cristal {}
         MouseArea { anchors.fill: parent }
-        CerrarBoton {
+        // Trio propio fijo: panel Selene, no cliente Hyprland.
+        // Minimizar oculta conservando estado (categoria/busqueda,
+        // perfil o datos del cortafuegos); se reabre desde su icono.
+        BotonesPanel {
             anchors { top: parent.top; right: parent.right; margins: 16 }
+            z: 2
             onCerrar: ventana.abierto = false
+            onMinimizar: ventana.abierto = false
+            onMaximizar: ventana.maximizado = !ventana.maximizado
         }
         Column {
             anchors.fill: parent; anchors.margins: 28; spacing: 16

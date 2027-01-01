@@ -16,10 +16,12 @@ QtObject {
     id: ventanas
 
     property var clientes: []
-    // Geometria de cada ventana, actualizada en CADA sondeo (v3.35,
-    // ocultado inteligente del dock): no entra en la firma, asi
-    // arrastrar una ventana no recrea los delegados del dock.
+    // Geometria por ventana en cada sondeo (botones fijos por
+    // ventana); no entra en la firma, arrastrar no recrea dock.
     property var geometrias: []
+    // Ultimo escritorio activo conocido: si el foco pasa a un
+    // panel propio, los botones no saltan a otro escritorio.
+    property int escritorioActivo: -1
     property var activa: null
     property int minimizadas: 0
     property string firma: ""
@@ -51,6 +53,7 @@ QtObject {
                         x: c.at ? c.at[0] : 0, y: c.at ? c.at[1] : 0,
                         w: c.size ? c.size[0] : 0, h: c.size ? c.size[1] : 0,
                         ws: c.workspace ? c.workspace.id : -1,
+                        focus: c.focusHistoryID,
                         minimizada: c._minimizada,
                         mapped: c.mapped !== false, hidden: c.hidden === true,
                         fullscreen: c.fullscreen || 0 })
@@ -65,6 +68,7 @@ QtObject {
                 // botones siguen a la ventana activa en cada sondeo.
                 ventanas.activa = act
                 ventanas.geometrias = geos
+                if (act && act.workspace) ventanas.escritorioActivo = act.workspace.id
                 ventanas.minimizadas = min
                 if (nueva !== ventanas.firma) {
                     ventanas.firma = nueva
