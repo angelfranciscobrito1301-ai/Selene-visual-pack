@@ -23,6 +23,33 @@ PanelWindow {
     property bool errorVisual: false
     property bool instalandoVisual: false
     property string estadoVisual: ""
+    property string visualNotas: ""
+    property string visualInstalada: ""
+    property bool errorArch: false
+    // Lista unica que ve el usuario: pack visual (con sus notas) y
+    // paquetes de Arch. Antes la lista era solo de Arch, asi que con
+    // un pack visual esperando decia "Sin cambios pendientes".
+    property var cambios: []
+
+    function reconstruirCambios() {
+        var lista = []
+        if (visualDisponible !== "") {
+            lista.push("Pack visual Selene " +
+                (visualInstalada !== "" ? visualInstalada + " -> " : "") +
+                visualDisponible)
+            if (visualNotas !== "")
+                lista.push(visualNotas)
+        }
+        if (errorArch) {
+            lista.push("No se pudo comprobar Arch (sin conexion o error).")
+        } else if (pendientes.length > 0) {
+            lista.push("Arch: " + pendientes.length + " paquete(s)" +
+                (hayKernel ? " (incluye el kernel)" : ""))
+            for (var i = 0; i < pendientes.length; i++)
+                lista.push(pendientes[i])
+        }
+        cambios = lista
+    }
 
     function toggle() { abierto = !abierto; if (abierto) { comprobar(); comprobarVisual() } }
     function comprobar() { if (!comprobando) { comprobando = true; lector.running = true } }
@@ -62,7 +89,14 @@ PanelWindow {
                     var e = JSON.parse(text)
                     ventana.visualDisponible = e.hay_actualizacion
                         ? e.version_disponible : ""
-                } catch (err) { ventana.visualDisponible = "" }
+                    ventana.visualNotas = e.hay_actualizacion
+                        ? (e.notas || "") : ""
+                    ventana.visualInstalada = e.version_instalada || ""
+                } catch (err) {
+                    ventana.visualDisponible = ""
+                    ventana.visualNotas = ""
+                }
+                ventana.reconstruirCambios()
             }
         }
     }
@@ -75,6 +109,8 @@ PanelWindow {
                 ventana.instalandoVisual = false
                 if (text.indexOf("instalado") >= 0) {
                     ventana.visualDisponible = ""
+                    ventana.visualNotas = ""
+                    ventana.reconstruirCambios()
                     ventana.estadoVisual = "Pack visual instalado. La pantalla se recarga sola."
                 } else {
                     ventana.estadoVisual = "No se pudo instalar. Revisa tu conexion y prueba de nuevo."
@@ -86,12 +122,21 @@ PanelWindow {
     Process {
         id: lector
         command: ["bash", "-c",
-            "if command -v checkupdates >/dev/null 2>&1; then checkupdates 2>/dev/null; [ $? -eq 2 ] && exit 0; else pacman -Qu 2>/dev/null; fi"]
+            "if command -v checkupdates >/dev/null 2>&1; then " +
+            "salida=$(checkupdates 2>/dev/null); rc=$?; " +
+            "if [ $rc -eq 0 ] || [ $rc -eq 2 ]; then printf '%s' \"$salida\"; " +
+            "else echo __ERROR_ARCH__; fi; " +
+            "else salida=$(pacman -Qu 2>/dev/null); rc=$?; " +
+            "if [ $rc -eq 0 ]; then printf '%s' \"$salida\"; " +
+            "else echo __ERROR_ARCH__; fi; fi"]
         stdout: StdioCollector {
             onStreamFinished: {
                 ventana.comprobando = false
-                var lineas = text.trim() === "" ? [] : text.trim().split("\n")
+                ventana.errorArch = text.trim() === "__ERROR_ARCH__"
+                var lineas = (text.trim() === "" || ventana.errorArch)
+                    ? [] : text.trim().split("\n")
                 ventana.pendientes = lineas
+                ventana.reconstruirCambios()
                 ventana.hayKernel = lineas.some(l =>
                     l.startsWith("linux ") || l.startsWith("linux-headers "))
                 if (lineas.length > 0 && lineas.length !== ventana.ultimoAviso) {
@@ -128,10 +173,17 @@ PanelWindow {
                 width: parent.width
                 wrapMode: Text.Wrap
                 text: (ventana.comprobando || ventana.comprobandoVisual) ? "Buscando en Arch y en el GitHub de Selene…"
-                    : ventana.pendientes.length === 0
+                    : ventana.cambios.length === 0
                       ? "Tu sistema está al día. Kernel y base vienen de los repositorios públicos de Arch."
-                      : ventana.pendientes.length + " paquete(s) por actualizar desde Arch" +
-                        (ventana.hayKernel ? " — incluye el kernel." : ".")
+                      : ventana.visualDisponible !== "" && ventana.pendientes.length > 0
+                        ? "Hay un pack visual de Selene y " + ventana.pendientes.length +
+                          " paquete(s) de Arch por actualizar."
+                      : ventana.visualDisponible !== ""
+                        ? "Hay un pack visual de Selene por instalar. Arch está al día."
+                      : ventana.errorArch
+                        ? "No se pudo comprobar Arch. Revisa tu conexion y busca de nuevo."
+                        : ventana.pendientes.length + " paquete(s) por actualizar desde Arch" +
+                          (ventana.hayKernel ? " — incluye el kernel." : ".")
                 color: Theme.acentoSuave
                 font { family: Theme.fuente; pixelSize: 14 }
             }
@@ -143,21 +195,28 @@ PanelWindow {
                 ListView {
                     anchors.fill: parent; anchors.margins: 14
                     clip: true
-                    model: ventana.pendientes
+                    model: ventana.cambios
                     delegate: Text {
                         required property var modelData
                         width: ListView.view.width
+                        wrapMode: Text.Wrap
                         text: modelData
-                        color: (modelData.startsWith("linux ") ||
+                        color: (modelData.startsWith("Pack visual Selene") ||
+                                modelData.startsWith("Arch: ") ||
+                                modelData.startsWith("linux ") ||
                                 modelData.startsWith("linux-headers "))
                                ? Theme.acento1 : Theme.texto
-                        font { family: Theme.fuente; pixelSize: 13 }
+                        font { family: Theme.fuente; pixelSize: 13
+                               bold: modelData.startsWith("Pack visual Selene") ||
+                                     modelData.startsWith("Arch: ") }
                     }
                 }
                 Text {
                     anchors.centerIn: parent
-                    visible: ventana.pendientes.length === 0 && !ventana.comprobando && !ventana.comprobandoVisual
-                    text: "Sin cambios pendientes 🌙"
+                    visible: ventana.cambios.length === 0
+                    text: (ventana.comprobando || ventana.comprobandoVisual)
+                          ? "Buscando actualizaciones…"
+                          : "Sin cambios pendientes 🌙"
                     color: Theme.textoSuave
                     font { family: Theme.fuente; pixelSize: 15 }
                 }
@@ -180,10 +239,9 @@ PanelWindow {
             Text {
                 width: parent.width; wrapMode: Text.Wrap
                 visible: ventana.visualDisponible !== ""
-                text: "Pack visual " + ventana.visualDisponible +
-                      " disponible desde el GitHub de Selene. Nada se instala sin tu permiso."
-                color: Theme.acento1
-                font { family: Theme.fuente; pixelSize: 14; bold: true }
+                text: "Nada se instala sin tu permiso: el pack visual se instala con el boton de abajo."
+                color: Theme.textoSuave
+                font { family: Theme.fuente; pixelSize: 12 }
             }
             Text {
                 width: parent.width; wrapMode: Text.Wrap

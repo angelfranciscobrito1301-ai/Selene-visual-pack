@@ -6,7 +6,9 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 
-// Barra Selene v3.25: campana de notificaciones (centro con
+// Barra Selene v3.31: iconos sin cajita ni circulo, uno al lado
+// del otro (orden Angel 31 dic); al pasar el mouse solo cambia el
+// color del icono. Base v3.25: campana de notificaciones (centro con
 // historial). Base v3.21: modo edicion desde Ajustes > Personalizacion
 // (posicion arriba/abajo/lateral izquierda-derecha/central flotante,
 // transparencia, color de fondo y de acento, iconos, etiquetas,
@@ -122,20 +124,19 @@ PanelWindow {
         signal pulsado()
         signal rueda(int direccion)
         Layout.alignment: Qt.AlignCenter
-        implicitWidth: Math.round(34 * Preferencias.escalaBarra)
+        implicitWidth: Math.round(26 * Preferencias.escalaBarra)
             + (!bar.vertical && Preferencias.barraEtiquetas && textoEtiqueta !== ""
                ? textoNombre.implicitWidth + 8 : 0)
-        height: Math.round(28 * Preferencias.escalaBarra); radius: 9
-        color: ratonBtn.containsMouse
-               ? Qt.rgba(bar.colorAcento.r, bar.colorAcento.g, bar.colorAcento.b, 0.45)
-               : "transparent"
-        border.color: Theme.borde; border.width: 1
+        height: Math.round(28 * Preferencias.escalaBarra); radius: 0
+        color: "transparent"
+        border.width: 0
         Row {
             anchors.centerIn: parent
             spacing: 5
             Text {
                 text: btn.etiqueta
-                color: btn.activo ? Theme.texto : Theme.textoSuave
+                color: ratonBtn.containsMouse ? bar.colorAcento
+                       : btn.activo ? Theme.texto : Theme.textoSuave
                 font { family: Theme.fuente
                        pixelSize: Math.round(15 * Preferencias.escalaBarra) }
             }
@@ -193,21 +194,18 @@ PanelWindow {
             anchors.bottomMargin: bar.vertical ? 10 : 0
             columns: bar.vertical ? 1 : -1
             rows: bar.vertical ? -1 : 1
-            columnSpacing: 8
-            rowSpacing: 8
+            columnSpacing: 2
+            rowSpacing: 2
 
             // MENU PRINCIPAL: logo Selene en la esquina, como en las
             // distros. Clic abre/cierra el menu de aplicaciones.
             Rectangle {
                 visible: Preferencias.barraLogo
                 Layout.alignment: Qt.AlignCenter
-                implicitWidth: filaMenu.implicitWidth + 16
-                height: Math.round(30 * Preferencias.escalaBarra); radius: 10
-                color: ratonMenu.containsMouse
-                       ? Qt.rgba(bar.colorAcento.r, bar.colorAcento.g,
-                                 bar.colorAcento.b, 0.45)
-                       : Theme.panelSolido
-                border.color: bar.colorAcento; border.width: 1
+                implicitWidth: filaMenu.implicitWidth + 4
+                height: Math.round(30 * Preferencias.escalaBarra); radius: 0
+                color: "transparent"
+                border.width: 0
                 Row {
                     id: filaMenu
                     anchors.centerIn: parent
@@ -236,22 +234,19 @@ PanelWindow {
                 Layout.alignment: Qt.AlignCenter
                 columns: bar.vertical ? 1 : -1
                 rows: bar.vertical ? -1 : 1
-                columnSpacing: 6
-                rowSpacing: 6
+                columnSpacing: 0
+                rowSpacing: 0
                 Repeater {
                     model: Hyprland.workspaces
                     Rectangle {
                         required property var modelData
-                        width: 26; height: 24; radius: 8
-                        color: modelData.active
-                               ? Qt.rgba(bar.colorAcento.r, bar.colorAcento.g,
-                                         bar.colorAcento.b, 0.45)
-                               : "transparent"
-                        border.color: modelData.active ? bar.colorAcento : Theme.borde
+                        width: 18; height: 24; radius: 0
+                        color: "transparent"
+                        border.width: 0
                         Text {
                             anchors.centerIn: parent
                             text: modelData.active ? "●" : "○"
-                            color: modelData.active ? Theme.texto : Theme.textoSuave
+                            color: modelData.active ? bar.colorAcento : Theme.textoSuave
                             font.family: Theme.fuente; font.pixelSize: 12
                         }
                         MouseArea {
@@ -375,12 +370,9 @@ PanelWindow {
             Rectangle {
                 visible: Preferencias.barraSesion
                 Layout.alignment: Qt.AlignCenter
-                width: 32; height: Math.round(28 * Preferencias.escalaBarra); radius: 9
-                color: ratonSesion.containsMouse
-                       ? Qt.rgba(bar.colorAcento.r, bar.colorAcento.g,
-                                 bar.colorAcento.b, 0.45)
-                       : "transparent"
-                border.color: bar.colorAcento; border.width: 1
+                width: 26; height: Math.round(28 * Preferencias.escalaBarra); radius: 0
+                color: "transparent"
+                border.width: 0
                 Text {
                     anchors.centerIn: parent
                     text: "󰐥"
