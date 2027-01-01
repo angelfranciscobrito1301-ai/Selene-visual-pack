@@ -2,7 +2,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 
-// Barra de titulo + botones fijos por ventana (1 ene 2027).
+// Barra de titulo integrada + botones fijos (1 ene 2027).
+// Angel (foto Thunar, pack 20): la franja parecia una barra
+// encima de la ventana, con linea morada y otra forma. Ahora va
+// pegada sin hueco, mismo ancho, esquinas superiores con el
+// radio de la ventana e inferiores rectas, sin borde: se lee
+// como parte de la ventana, no como barra puesta encima.
 // Angel (foto Thunar): la ventana debe tener su barrita delgada
 // arriba, con los botones fijos dentro y el nombre de la app o
 // la ruta/archivo abierto; antes el trio flotaba sobre la barra
@@ -134,11 +139,11 @@ PanelWindow {
                 ventana.width - Math.max(geo.x, 0)), 0) : 0
             height: 36
             x: geo ? Math.max(geo.x, 0) : 0
-            // Encima del borde superior si hay sitio: no tapa el
-            // contenido ni la barra propia de la app. Sin sitio
-            // (maximizada/pegada arriba) se apoya en el borde.
-            y: geo ? (geo.y >= height + 8 ? geo.y - height - 2
-                                          : Math.max(geo.y, 0)) : 0
+            // Pegada al borde superior sin hueco si hay sitio: no
+            // tapa el contenido ni la barra propia de la app. Sin
+            // sitio (maximizada) se apoya en el borde.
+            y: geo ? (geo.y >= height + 8 ? geo.y - height
+                                      : Math.max(geo.y, 0)) : 0
             visible: mostrar
             opacity: esActiva ? 1.0 : 0.72
             Behavior on opacity { NumberAnimation { duration: 160 } }
@@ -150,13 +155,17 @@ PanelWindow {
                 height: filaVentana.visible ? filaVentana.height : 0
             }
 
-            Rectangle {
+            Item {
                 anchors.fill: parent
-                radius: 10
-                color: filaVentana.esActiva ? "#d91d0f33" : "#a61d0f33"
-                border.color: filaVentana.esActiva
-                    ? Theme.acento2 : Theme.borde
-                border.width: 1
+                clip: true
+                Rectangle {
+                    anchors { top: parent.top; left: parent.left
+                              right: parent.right }
+                    height: parent.height + Theme.radio
+                    radius: Theme.radio
+                    color: Theme.panelSolido
+                    opacity: filaVentana.esActiva ? 1.0 : 0.82
+                }
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.SizeAllCursor
@@ -170,7 +179,7 @@ PanelWindow {
                     anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                     anchors.leftMargin: 8
                     width: 22; height: 22; radius: 7
-                    color: Theme.acento2
+                    color: "#22ffffff"
                     opacity: 0.9
                     Text {
                         anchors.centerIn: parent
