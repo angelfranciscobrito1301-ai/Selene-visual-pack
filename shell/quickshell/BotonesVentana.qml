@@ -2,7 +2,15 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 
-// Botones fijos por ventana (candidata sin publicar, 1 ene 2027).
+// Barra de titulo + botones fijos por ventana (1 ene 2027).
+// Angel (foto Thunar): la ventana debe tener su barrita delgada
+// arriba, con los botones fijos dentro y el nombre de la app o
+// la ruta/archivo abierto; antes el trio flotaba sobre la barra
+// de herramientas de la propia app. La franja va encima del
+// borde superior si hay sitio (no tapa contenido); pegada arriba
+// se apoya en el borde. Arrastrar la franja mueve ESA ventana,
+// doble clic maximiza. Titulo real de Hyprland (Ventanas._titulo:
+// en Thunar, la carpeta/ruta abierta).
 // Causa de "solo una X": v3.37 tiene UNA pastilla que sigue a la
 // ventana activa; las demas ventanas solo muestran lo que dibuja
 // cada app (muchas, solo su X de CSD) y los paneles propios de
@@ -120,11 +128,19 @@ PanelWindow {
                 && geo.fullscreen !== 2 && geo.w >= 180
                 && geo.ws === Ventanas.escritorioActivo && !tapada)
 
-            width: 114; height: 34
-            x: geo ? Math.max(geo.x + geo.w - width - 8, 0) : 0
-            y: geo ? Math.max(geo.y + 6, 0) : 0
+            readonly property string titulo: modelData._titulo
+                || modelData._clase || ""
+            width: geo ? Math.max(Math.min(geo.w,
+                ventana.width - Math.max(geo.x, 0)), 0) : 0
+            height: 36
+            x: geo ? Math.max(geo.x, 0) : 0
+            // Encima del borde superior si hay sitio: no tapa el
+            // contenido ni la barra propia de la app. Sin sitio
+            // (maximizada/pegada arriba) se apoya en el borde.
+            y: geo ? (geo.y >= height + 8 ? geo.y - height - 2
+                                          : Math.max(geo.y, 0)) : 0
             visible: mostrar
-            opacity: esActiva ? 1.0 : 0.55
+            opacity: esActiva ? 1.0 : 0.72
             Behavior on opacity { NumberAnimation { duration: 160 } }
             onVisibleChanged: ventana.recogerRegiones()
 
@@ -134,48 +150,73 @@ PanelWindow {
                 height: filaVentana.visible ? filaVentana.height : 0
             }
 
-            Row {
-                anchors.centerIn: parent
-                spacing: 8
+            Rectangle {
+                anchors.fill: parent
+                radius: 10
+                color: filaVentana.esActiva ? "#d91d0f33" : "#a61d0f33"
+                border.color: filaVentana.esActiva
+                    ? Theme.acento2 : Theme.borde
+                border.width: 1
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.SizeAllCursor
+                    onPressed: ventana.enfocarY(filaVentana.addr,
+                        'hl.dsp.window.drag()')
+                    onDoubleClicked: ventana.enfocarY(filaVentana.addr,
+                        'hl.dsp.window.fullscreen({ mode = "maximized" })')
+                }
                 Rectangle {
-                    width: 30; height: 20; radius: 10
-                    color: ratonAsa.containsMouse ? "#5a4a8a" : "#33265c"
-                    opacity: 0.92
-                    border.color: "#66ffffff"; border.width: 1
+                    id: chipApp
+                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                    anchors.leftMargin: 8
+                    width: 22; height: 22; radius: 7
+                    color: Theme.acento2
+                    opacity: 0.9
                     Text {
                         anchors.centerIn: parent
-                        text: "⠿"
+                        text: (filaVentana.modelData._clase || "?")
+                            .charAt(0).toUpperCase()
                         color: "#ffffff"
-                        font { family: Theme.fuente; pixelSize: 13; bold: true }
-                    }
-                    MouseArea {
-                        id: ratonAsa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.SizeAllCursor
-                        onPressed: ventana.enfocarY(filaVentana.addr,
-                            'hl.dsp.window.drag()')
+                        font { family: Theme.fuente; pixelSize: 12; bold: true }
                     }
                 }
-                BotonVentana {
-                    colorSuave: "#ff5f57"; colorHover: "#ff817b"
-                    simbolo: "✕"
-                    onPulsado: ventana.accion(
-                        'hl.dsp.window.close({ window = "address:'
-                        + filaVentana.addr + '" })')
+                Text {
+                    anchors { left: chipApp.right; right: trio.left
+                              verticalCenter: parent.verticalCenter }
+                    anchors.leftMargin: 8; anchors.rightMargin: 8
+                    text: filaVentana.titulo
+                    elide: Text.ElideMiddle
+                    color: filaVentana.esActiva
+                        ? Theme.texto : Theme.textoSuave
+                    font { family: Theme.fuente; pixelSize: 12
+                           bold: filaVentana.esActiva }
                 }
-                BotonVentana {
-                    colorSuave: "#febc2e"; colorHover: "#ffd166"
-                    simbolo: "—"
-                    onPulsado: ventana.accion(
-                        'hl.dsp.window.move({ workspace = "special:minimizadas", silent = true, window = "address:'
-                        + filaVentana.addr + '" })')
-                }
-                BotonVentana {
-                    colorSuave: "#28c840"; colorHover: "#58e875"
-                    simbolo: "▢"
-                    onPulsado: ventana.enfocarY(filaVentana.addr,
-                        'hl.dsp.window.fullscreen({ mode = "maximized" })')
+                Row {
+                    id: trio
+                    anchors { right: parent.right
+                              verticalCenter: parent.verticalCenter }
+                    anchors.rightMargin: 8
+                    spacing: 8
+                    BotonVentana {
+                        colorSuave: "#ff5f57"; colorHover: "#ff817b"
+                        simbolo: "✕"
+                        onPulsado: ventana.accion(
+                            'hl.dsp.window.close({ window = "address:'
+                            + filaVentana.addr + '" })')
+                    }
+                    BotonVentana {
+                        colorSuave: "#febc2e"; colorHover: "#ffd166"
+                        simbolo: "—"
+                        onPulsado: ventana.accion(
+                            'hl.dsp.window.move({ workspace = "special:minimizadas", silent = true, window = "address:'
+                            + filaVentana.addr + '" })')
+                    }
+                    BotonVentana {
+                        colorSuave: "#28c840"; colorHover: "#58e875"
+                        simbolo: "▢"
+                        onPulsado: ventana.enfocarY(filaVentana.addr,
+                            'hl.dsp.window.fullscreen({ mode = "maximized" })')
+                    }
                 }
             }
         }
