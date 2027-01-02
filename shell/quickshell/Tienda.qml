@@ -16,11 +16,20 @@ PanelWindow {
     property string categoria: "Todas"
     function toggle() { abierto = !abierto }
     property bool refrescoPendiente: false
+    property bool instaladasCargadas: false
+    property int instaladasCuenta: 0
     function refrescarInstaladas() {
         if (lector.running) refrescoPendiente = true
         else lector.running = true
     }
     onAbiertoChanged: if (abierto) refrescarInstaladas()
+    // Si el primer intento no entrega (lector aun sin crear al
+    // abrir, pacman ocupado), reintenta solo mientras este abierta.
+    Timer {
+        interval: 900; repeat: true
+        running: ventana.abierto && !ventana.instaladasCargadas
+        onTriggered: ventana.refrescarInstaladas()
+    }
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     visible: abierto
@@ -94,18 +103,26 @@ PanelWindow {
     property var instaladas: ({})
     Process {
         id: lector
-        command: ["bash", "-c", "pacman -Qq 2>/dev/null"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var mapa = {}
-                for (var linea of text.split("\n")) {
-                    var paquete = linea.trim()
-                    if (paquete !== "") mapa[paquete] = true
-                }
-                ventana.instaladas = mapa
+        // Solo los paquetes del catalogo: pacman imprime los que
+        // estan instalados y manda el error de los ausentes a
+        // stderr. Salida chica, sin parsear mil lineas.
+        command: ["bash", "-c",
+            "pacman -Qq " + ventana.catalogo.map(a => a.p).join(" ")
+            + " 2>/dev/null; true"]
+        property var mapaParcial: ({})
+        onStarted: mapaParcial = ({})
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: data => {
+                var paquete = data.trim()
+                if (paquete !== "") lector.mapaParcial[paquete] = true
             }
         }
         onExited: {
+            ventana.instaladas = lector.mapaParcial
+            ventana.instaladasCuenta =
+                Object.keys(lector.mapaParcial).length
+            ventana.instaladasCargadas = true
             if (ventana.refrescoPendiente) {
                 ventana.refrescoPendiente = false
                 lector.running = true
@@ -185,7 +202,8 @@ PanelWindow {
                             id: etiqueta
                             anchors.centerIn: parent
                             text: modelData
-                            color: Theme.texto
+                            color: ventana.categoria === modelData
+                                ? Theme.fondo : Theme.texto
                             font { family: Theme.fuente; pixelSize: 13; bold: true }
                         }
                         MouseArea {
@@ -239,7 +257,7 @@ PanelWindow {
                                 Text {
                                     anchors.centerIn: parent
                                     text: modelData.n.charAt(0)
-                                    color: Theme.texto
+                                    color: Theme.fondo
                                     font { family: Theme.fuente; pixelSize: 24; bold: true }
                                 }
                             }
@@ -269,7 +287,10 @@ PanelWindow {
                                         anchors.centerIn: parent
                                         text: !ventana.instaladas[modelData.p] ? "Instalar"
                                             : (modelData.b ? "Abrir" : "Instalada ✓")
-                                        color: Theme.texto
+                                        // Instalar va sobre acento claro:
+                                        // texto oscuro o no se lee.
+                                        color: ventana.instaladas[modelData.p]
+                                            ? Theme.texto : Theme.fondo
                                         font { family: Theme.fuente; pixelSize: 13; bold: true }
                                     }
                                     MouseArea {
@@ -325,6 +346,10 @@ PanelWindow {
             }
             Text {
                 text: "Fuente: repositorios oficiales de Arch (Extra/Multilib). Sin AUR. Nada se instala sin tu contraseña."
+                    + (ventana.instaladasCargadas
+                        ? "  ·  " + ventana.instaladasCuenta
+                            + " del catálogo ya instaladas"
+                        : "  ·  Comprobando instaladas…")
                 color: Theme.textoSuave
                 font { family: Theme.fuente; pixelSize: 11 }
             }
