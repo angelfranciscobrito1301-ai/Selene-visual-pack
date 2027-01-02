@@ -45,6 +45,25 @@ PanelWindow {
     property string redSeleccionada: ""
     property string estadoWifi: ""
     property bool conectandoWifi: false
+    property bool desconectandoWifi: false
+    // 1 ene 2027 (Angel): conectado a una red, el panel seguia
+    // mostrando campo de contrasena y boton Conectar. El estado
+    // manda: si la seleccionada es la activa, se muestra
+    // conectado + Desconectar, sin pedir clave de nuevo.
+    readonly property bool redSeleccionadaActiva: {
+        for (var r of redes)
+            if (r.ssid === redSeleccionada) return r.activa
+        return false
+    }
+    // Cambio optimista al conectar/desconectar: la UI cambia al
+    // instante, sin esperar al siguiente refresco del lector.
+    function marcarRedActiva(ssid, activa) {
+        var nuevas = []
+        for (var r of redes)
+            nuevas.push({ activa: r.ssid === ssid ? activa : (activa ? false : r.activa),
+                          ssid: r.ssid, senal: r.senal })
+        redes = nuevas
+    }
     property bool btEncendido: false
     property var dispositivosBt: []
     property string estadoBt: ""
@@ -132,9 +151,13 @@ PanelWindow {
         stdout: StdioCollector {
             onStreamFinished: {
                 ventana.conectandoWifi = false
-                ventana.estadoWifi = text.includes("OK")
-                    ? "Conectado a " + ventana.redSeleccionada
-                    : "No se pudo conectar. Revisa la contraseña."
+                if (text.includes("OK")) {
+                    ventana.estadoWifi = "Conectado a " + ventana.redSeleccionada
+                    claveWifi.text = ""
+                    ventana.marcarRedActiva(ventana.redSeleccionada, true)
+                } else {
+                    ventana.estadoWifi = "No se pudo conectar. Revisa la contraseña."
+                }
                 ventana.refrescar()
             }
         }
@@ -159,6 +182,39 @@ PanelWindow {
             "buscar; [ -n \"$perfil\" ] && fijar \"$perfil\"; echo OK; fi",
             "selene-wifi", redSeleccionada, clave]
         conectorWifi.running = true
+    }
+
+    Process {
+        id: desconectorWifi
+        stdout: StdioCollector {
+            onStreamFinished: {
+                ventana.desconectandoWifi = false
+                if (text.includes("OK")) {
+                    ventana.estadoWifi = "Desconectado de " + ventana.redSeleccionada
+                    ventana.marcarRedActiva(ventana.redSeleccionada, false)
+                } else {
+                    ventana.estadoWifi = "No se pudo desconectar. Toca Desconectar de nuevo."
+                }
+                ventana.refrescar()
+            }
+        }
+    }
+    function desconectarWifi() {
+        if (redSeleccionada === "" || desconectorWifi.running) return
+        desconectandoWifi = true
+        estadoWifi = "Desconectando de " + redSeleccionada + "…"
+        desconectorWifi.command = ["bash", "-c",
+            "ssid=\"$1\"; perfil=\"\"; " +
+            "for u in $(nmcli -t -f UUID,TYPE connection show 2>/dev/null | awk -F: '$2==\"802-11-wireless\"{print $1}'); do " +
+            "[ \"$(nmcli -g 802-11-wireless.ssid connection show uuid \"$u\" 2>/dev/null)\" = \"$ssid\" ] && perfil=\"$u\" && break; done; " +
+            "if [ -n \"$perfil\" ]; then " +
+            "nmcli connection modify uuid \"$perfil\" connection.autoconnect no >/dev/null 2>&1; " +
+            "nmcli connection down uuid \"$perfil\" >/dev/null 2>&1 && echo OK || echo ERROR; " +
+            "else " +
+            "d=$(nmcli -t -f DEVICE,TYPE device 2>/dev/null | awk -F: '$2==\"wifi\"{print $1; exit}'); " +
+            "[ -n \"$d\" ] && nmcli device disconnect \"$d\" >/dev/null 2>&1 && echo OK || echo ERROR; fi",
+            "selene-wifi-off", redSeleccionada]
+        desconectorWifi.running = true
     }
 
     // Bluetooth SOLO desde este panel (31 dic 2026, Angel: "para
@@ -442,7 +498,9 @@ PanelWindow {
                             Layout.fillWidth: true
                         }
                         Text {
-                            text: modelData.senal + "%"
+                            text: modelData.activa
+                                ? "Conectado · " + modelData.senal + "%"
+                                : modelData.senal + "%"
                             color: Theme.textoSuave
                             font { family: Theme.fuente; pixelSize: 11 }
                         }
@@ -464,6 +522,7 @@ PanelWindow {
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 8
                 visible: ventana.mostrar("wifi") && ventana.wifiEncendido && ventana.redSeleccionada !== ""
+                      && !ventana.redSeleccionadaActiva
                 Text {
                     text: "Contraseña de " + ventana.redSeleccionada
                     color: Theme.texto
@@ -514,6 +573,44 @@ PanelWindow {
                 }
                 Text {
                     visible: ventana.estadoWifi !== ""
+                    text: ventana.estadoWifi
+                    color: Theme.textoSuave
+                    wrapMode: Text.Wrap; Layout.fillWidth: true
+                    font { family: Theme.fuente; pixelSize: 11 }
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true; spacing: 8
+                visible: ventana.mostrar("wifi") && ventana.wifiEncendido && ventana.redSeleccionada !== ""
+                      && ventana.redSeleccionadaActiva
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 8
+                    Text {
+                        text: "● Conectado a " + ventana.redSeleccionada
+                        color: Theme.acentoSuave
+                        font { family: Theme.fuente; pixelSize: 12; bold: true }
+                        elide: Text.ElideRight; Layout.fillWidth: true
+                    }
+                    Rectangle {
+                        width: 104; height: 38; radius: 10
+                        color: ventana.desconectandoWifi ? Theme.borde : Theme.panelSolido
+                        border.color: Theme.borde; border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            text: ventana.desconectandoWifi ? "Desconectando…" : "Desconectar"
+                            color: Theme.texto
+                            font { family: Theme.fuente; pixelSize: 12; bold: true }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !ventana.desconectandoWifi
+                            onClicked: ventana.desconectarWifi()
+                        }
+                    }
+                }
+                Text {
+                    visible: ventana.estadoWifi !== ""
+                          && ventana.estadoWifi.indexOf("Conectado a") !== 0
                     text: ventana.estadoWifi
                     color: Theme.textoSuave
                     wrapMode: Text.Wrap; Layout.fillWidth: true
