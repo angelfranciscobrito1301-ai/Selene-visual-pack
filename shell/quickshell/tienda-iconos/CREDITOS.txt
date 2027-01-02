@@ -1,0 +1,7 @@
+Iconos de aplicaciones de la Tienda Selene
+- 54 iconos del tema Papirus (Papirus Development Team), licencia GPL-3.0.
+  Fuente: https://github.com/PapirusDevelopmentTeam/papirus-icon-theme
+  Se usan como imagen de catalogo; el icono del paquete oficial instalado tiene prioridad.
+- MangoHud: icono del paquete oficial mangohud de Arch, licencia MIT.
+- GameMode y Gamescope no tienen icono oficial de aplicacion: usan inicial.
+Las marcas pertenecen a sus respectivos duenos; su uso es solo identificativo en el catalogo.
