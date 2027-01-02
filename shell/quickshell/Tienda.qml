@@ -18,17 +18,35 @@ PanelWindow {
     property bool refrescoPendiente: false
     property bool instaladasCargadas: false
     property int instaladasCuenta: 0
+    // Sube en cada carga: los delegados dependen de ella via
+    // estaInstalada(), asi los botones se reevaluan aunque el
+    // mapa de instaladas sea el mismo objeto de antes.
+    property int instaladasRevision: 0
+    property int intentosInstaladas: 0
+    function estaInstalada(paquete) {
+        return ventana.instaladasRevision >= 0
+            && !!ventana.instaladas[paquete]
+    }
     function refrescarInstaladas() {
         if (lector.running) refrescoPendiente = true
         else lector.running = true
     }
-    onAbiertoChanged: if (abierto) refrescarInstaladas()
-    // Si el primer intento no entrega (lector aun sin crear al
-    // abrir, pacman ocupado), reintenta solo mientras este abierta.
+    onAbiertoChanged: if (abierto) {
+        intentosInstaladas = 0
+        refrescarInstaladas()
+    }
+    // Reintento acotado mientras este abierta: si no cargo, o
+    // cargo 0 (sospechoso: la ISO ya trae varias del catalogo),
+    // reintenta hasta 5 veces y para. Nada de bucle infinito.
     Timer {
-        interval: 900; repeat: true
-        running: ventana.abierto && !ventana.instaladasCargadas
-        onTriggered: ventana.refrescarInstaladas()
+        interval: 1200; repeat: true
+        running: ventana.abierto && ventana.intentosInstaladas < 5
+            && (!ventana.instaladasCargadas
+                || ventana.instaladasCuenta === 0)
+        onTriggered: {
+            ventana.intentosInstaladas++
+            ventana.refrescarInstaladas()
+        }
     }
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
@@ -101,33 +119,54 @@ PanelWindow {
         { n: "Neovim", p: "neovim", c: "Desarrollo", d: "Editor rápido para terminal.", i: "nvim", b: "kitty -e nvim", f: "Extra" }
     ]
     property var instaladas: ({})
+    // Via archivo (la de Preferencias.qml, que si funciona):
+    // dos lectores por stdout de Process no entregaron el mapa
+    // en runtime (29 StdioCollector, 31 SplitParser), asi que el
+    // Process ya no parsea nada. Bash comprueba el directorio
+    // local de pacman (/var/lib/pacman/local/<paquete>-<version>,
+    // sin lock ni base de datos) y escribe el resultado atomico
+    // a ~/.cache/selene/tienda-instaladas.txt; el FileView de
+    // abajo lo lee. El patron -[0-9] evita falsos como
+    // steam-devices para steam.
     Process {
         id: lector
-        // Solo los paquetes del catalogo: pacman imprime los que
-        // estan instalados y manda el error de los ausentes a
-        // stderr. Salida chica, sin parsear mil lineas.
         command: ["bash", "-c",
-            "pacman -Qq " + ventana.catalogo.map(a => a.p).join(" ")
-            + " 2>/dev/null; true"]
-        property var mapaParcial: ({})
-        onStarted: mapaParcial = ({})
-        stdout: SplitParser {
-            splitMarker: "\n"
-            onRead: data => {
-                var paquete = data.trim()
-                if (paquete !== "") lector.mapaParcial[paquete] = true
-            }
-        }
+            "mkdir -p ~/.cache/selene; "
+            + "tmp=~/.cache/selene/.tienda-instaladas.tmp; : > \"$tmp\"; "
+            + "for p in " + ventana.catalogo.map(a => a.p).join(" ")
+            + "; do for d in /var/lib/pacman/local/$p-[0-9]*; do "
+            + "[ -d \"$d\" ] && echo \"$p\" >> \"$tmp\" && break; "
+            + "done; done; "
+            + "mv \"$tmp\" ~/.cache/selene/tienda-instaladas.txt"]
         onExited: {
-            ventana.instaladas = lector.mapaParcial
-            ventana.instaladasCuenta =
-                Object.keys(lector.mapaParcial).length
-            ventana.instaladasCargadas = true
+            archivoInstaladas.reload()
             if (ventana.refrescoPendiente) {
                 ventana.refrescoPendiente = false
                 lector.running = true
             }
         }
+    }
+    FileView {
+        id: archivoInstaladas
+        path: Quickshell.env("HOME")
+            + "/.cache/selene/tienda-instaladas.txt"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            var mapa = {}
+            for (var linea of text().split("\n")) {
+                var paquete = linea.trim()
+                if (paquete !== "") mapa[paquete] = true
+            }
+            ventana.instaladas = mapa
+            ventana.instaladasCuenta = Object.keys(mapa).length
+            ventana.instaladasCargadas = true
+            ventana.instaladasRevision++
+        }
+        // Sin archivo todavia (primera apertura): el lector lo
+        // crea al abrir y el reload de onExited lo recoge.
+        onLoadFailed: {}
     }
 
     MouseArea { anchors.fill: parent; onClicked: ventana.abierto = false }
@@ -280,24 +319,24 @@ PanelWindow {
                             Row {
                                 spacing: 8
                                 Rectangle {
-                                    width: ventana.instaladas[modelData.p] ? 70 : 118
+                                    width: ventana.estaInstalada(modelData.p) ? 70 : 118
                                     height: 32; radius: 16
-                                    color: ventana.instaladas[modelData.p] ? Theme.borde : Theme.acento1
+                                    color: ventana.estaInstalada(modelData.p) ? Theme.borde : Theme.acento1
                                     Text {
                                         anchors.centerIn: parent
-                                        text: !ventana.instaladas[modelData.p] ? "Instalar"
+                                        text: !ventana.estaInstalada(modelData.p) ? "Instalar"
                                             : (modelData.b ? "Abrir" : "Instalada ✓")
                                         // Instalar va sobre acento claro:
                                         // texto oscuro o no se lee.
-                                        color: ventana.instaladas[modelData.p]
+                                        color: ventana.estaInstalada(modelData.p)
                                             ? Theme.texto : Theme.fondo
                                         font { family: Theme.fuente; pixelSize: 13; bold: true }
                                     }
                                     MouseArea {
                                         anchors.fill: parent
-                                        enabled: !ventana.instaladas[modelData.p] || !!modelData.b
+                                        enabled: !ventana.estaInstalada(modelData.p) || !!modelData.b
                                         onClicked: {
-                                            if (ventana.instaladas[modelData.p]) {
+                                            if (ventana.estaInstalada(modelData.p)) {
                                                 Quickshell.execDetached(["bash", "-c", modelData.b])
                                                 ventana.abierto = false
                                             } else {
@@ -309,7 +348,7 @@ PanelWindow {
                                     }
                                 }
                                 Rectangle {
-                                    visible: !!ventana.instaladas[modelData.p]
+                                    visible: !!ventana.estaInstalada(modelData.p)
                                     width: 80; height: 32; radius: 16
                                     color: Theme.panelSolido
                                     border.color: Theme.borde; border.width: 1
@@ -334,7 +373,7 @@ PanelWindow {
                             }
                             Text {
                                 width: parent.width
-                                text: (ventana.instaladas[modelData.p] ? "Instalada ✓ · " : "")
+                                text: (ventana.estaInstalada(modelData.p) ? "Instalada ✓ · " : "")
                                     + modelData.f + " · " + modelData.p
                                 color: Theme.textoSuave
                                 elide: Text.ElideRight
