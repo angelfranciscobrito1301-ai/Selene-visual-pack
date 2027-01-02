@@ -35,7 +35,7 @@ QtObject {
     // de barra de las distros.
     property string barraPosicion: "arriba" // arriba | abajo | izquierda | derecha | central
     property int barraOpacidad: 100 // 0 = fondo transparente, 100 = opaco
-    property string barraColor: "tema" // "tema" o "#rrggbb"
+    property string barraColor: "tema" // "tema", "transparente" o "#rrggbb"
     property string barraAcento: "tema" // "tema" o "#rrggbb"
     readonly property bool barraVertical: barraPosicion === "izquierda"
                                        || barraPosicion === "derecha"
@@ -85,7 +85,8 @@ QtObject {
             barraPosicion = d.barraPosicion
         if (typeof d.barraOpacidad === "number")
             barraOpacidad = Math.max(0, Math.min(100, Math.round(d.barraOpacidad)))
-        if (d.barraColor === "tema" || /^#[0-9a-fA-F]{6}$/.test(d.barraColor || ""))
+        if (d.barraColor === "tema" || d.barraColor === "transparente"
+                || /^#[0-9a-fA-F]{6}$/.test(d.barraColor || ""))
             barraColor = d.barraColor
         if (d.barraAcento === "tema" || /^#[0-9a-fA-F]{6}$/.test(d.barraAcento || ""))
             barraAcento = d.barraAcento

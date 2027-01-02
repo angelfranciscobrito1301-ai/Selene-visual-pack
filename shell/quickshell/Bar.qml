@@ -61,8 +61,13 @@ PanelWindow {
     // los iconos quedan visibles).
     readonly property color colorAcento: Preferencias.barraAcento === "tema"
         ? Theme.acento1 : Qt.color(Preferencias.barraAcento)
+    readonly property bool fondoTransparente:
+        Preferencias.barraColor === "transparente"
+        || Preferencias.barraOpacidad <= 0
     readonly property color colorFondo: {
         var op = Preferencias.barraOpacidad / 100
+        if (bar.fondoTransparente)
+            return "transparent"
         if (Preferencias.barraColor === "tema")
             return Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b,
                            Theme.panel.a * op)
@@ -271,8 +276,9 @@ PanelWindow {
         color: bar.colorFondo
         border.color: Qt.rgba(bar.colorAcento.r, bar.colorAcento.g,
                               bar.colorAcento.b,
-                              0.25 + 0.75 * Preferencias.barraOpacidad / 100)
-        border.width: 1
+                              bar.fondoTransparente ? 0
+                              : 0.25 + 0.75 * Preferencias.barraOpacidad / 100)
+        border.width: bar.fondoTransparente ? 0 : 1
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.RightButton

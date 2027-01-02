@@ -91,7 +91,7 @@ PanelWindow {
               barraTransparencia: "Transparencia de la barra",
               barraColorFondo: "Color de fondo de la barra",
               barraColorAcento: "Color de acento de la barra",
-              colorTema: "Tema", colorRosa: "Rosa", colorVioleta: "Violeta",
+              colorTema: "Tema", colorTransparente: "Transparente", colorRosa: "Rosa", colorVioleta: "Violeta",
               colorAzul: "Azul", colorVerde: "Verde", colorNegro: "Negro",
               colorBlanco: "Blanco", colorDorado: "Dorado",
               notaBarra: "Se aplica al instante. Izquierda/derecha: barra vertical lateral. Central: flotante centrada arriba. Transparencia al 100%: fondo invisible, quedan los iconos.",
@@ -177,7 +177,7 @@ PanelWindow {
               barraTransparencia: "Transparência da barra",
               barraColorFondo: "Cor de fundo da barra",
               barraColorAcento: "Cor de destaque da barra",
-              colorTema: "Tema", colorRosa: "Rosa", colorVioleta: "Violeta",
+              colorTema: "Tema", colorTransparente: "Transparente", colorRosa: "Rosa", colorVioleta: "Violeta",
               colorAzul: "Azul", colorVerde: "Verde", colorNegro: "Preto",
               colorBlanco: "Branco", colorDorado: "Dourado",
               notaBarra: "Aplica na hora. Esquerda/direita: barra vertical lateral. Central: flutuante centralizada acima. Transparência em 100%: fundo invisível, ficam os ícones.",
@@ -263,7 +263,7 @@ PanelWindow {
               barraTransparencia: "Bar transparency",
               barraColorFondo: "Bar background color",
               barraColorAcento: "Bar accent color",
-              colorTema: "Theme", colorRosa: "Pink", colorVioleta: "Violet",
+              colorTema: "Theme", colorTransparente: "Transparent", colorRosa: "Pink", colorVioleta: "Violet",
               colorAzul: "Blue", colorVerde: "Green", colorNegro: "Black",
               colorBlanco: "White", colorDorado: "Gold",
               notaBarra: "Applies instantly. Left/right: vertical side bar. Center: floating centered at the top. Transparency at 100%: invisible background, icons remain.",
@@ -1501,6 +1501,11 @@ PanelWindow {
                                     etiqueta: ventana.textos.colorTema
                                     activa: ventana.barraColor === "tema"
                                     onElegida: { ventana.barraColor = "tema"; ventana.guardar() }
+                                }
+                                Opcion {
+                                    etiqueta: ventana.textos.colorTransparente
+                                    activa: ventana.barraColor === "transparente"
+                                    onElegida: { ventana.barraColor = "transparente"; ventana.guardar() }
                                 }
                                 Opcion {
                                     etiqueta: ventana.textos.colorRosa
