@@ -14,7 +14,13 @@ PanelWindow {
     property bool maximizado: false
     property var apps: []
     property string categoria: "Todas"
-    function toggle() { abierto = !abierto; if (abierto) lector.running = true }
+    function toggle() { abierto = !abierto }
+    property bool refrescoPendiente: false
+    function refrescarInstaladas() {
+        if (lector.running) refrescoPendiente = true
+        else lector.running = true
+    }
+    onAbiertoChanged: if (abierto) refrescarInstaladas()
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     visible: abierto
@@ -92,8 +98,17 @@ PanelWindow {
         stdout: StdioCollector {
             onStreamFinished: {
                 var mapa = {}
-                for (var linea of text.trim().split("\n")) mapa[linea] = true
+                for (var linea of text.split("\n")) {
+                    var paquete = linea.trim()
+                    if (paquete !== "") mapa[paquete] = true
+                }
                 ventana.instaladas = mapa
+            }
+        }
+        onExited: {
+            if (ventana.refrescoPendiente) {
+                ventana.refrescoPendiente = false
+                lector.running = true
             }
         }
     }
@@ -183,14 +198,14 @@ PanelWindow {
             }
             GridView {
                 width: parent.width; height: parent.height - 206
-                cellWidth: 268; cellHeight: 132
+                cellWidth: 268; cellHeight: 150
                 clip: true
                 model: ventana.catalogo.filter(a =>
                     (ventana.categoria === "Todas" || a.c === ventana.categoria) &&
                     (a.n + " " + a.d + " " + a.p).toLowerCase().includes(buscarTienda.text.toLowerCase()))
                 delegate: Rectangle {
                     required property var modelData
-                    width: 256; height: 120
+                    width: 256; height: 138
                     radius: Theme.radio
                     color: Theme.panelSolido
                     border.color: Theme.borde; border.width: 1
@@ -247,7 +262,8 @@ PanelWindow {
                             Row {
                                 spacing: 8
                                 Rectangle {
-                                    width: 118; height: 32; radius: 16
+                                    width: ventana.instaladas[modelData.p] ? 70 : 118
+                                    height: 32; radius: 16
                                     color: ventana.instaladas[modelData.p] ? Theme.borde : Theme.acento1
                                     Text {
                                         anchors.centerIn: parent
@@ -271,12 +287,37 @@ PanelWindow {
                                         }
                                     }
                                 }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: modelData.f + " · " + modelData.p
-                                    color: Theme.textoSuave
-                                    font { family: Theme.fuente; pixelSize: 10 }
+                                Rectangle {
+                                    visible: !!ventana.instaladas[modelData.p]
+                                    width: 80; height: 32; radius: 16
+                                    color: Theme.panelSolido
+                                    border.color: Theme.borde; border.width: 1
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "Desinstalar"
+                                        color: Theme.texto
+                                        font { family: Theme.fuente; pixelSize: 12; bold: true }
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: {
+                                            // Terminal visible: contrasena y
+                                            // confirmacion (con dependencias)
+                                            // las da el usuario, nunca en silencio.
+                                            ventana.abierto = false
+                                            Quickshell.execDetached(["bash", "-c",
+                                                "kitty -e sudo pacman -Rns " + modelData.p])
+                                        }
+                                    }
                                 }
+                            }
+                            Text {
+                                width: parent.width
+                                text: (ventana.instaladas[modelData.p] ? "Instalada ✓ · " : "")
+                                    + modelData.f + " · " + modelData.p
+                                color: Theme.textoSuave
+                                elide: Text.ElideRight
+                                font { family: Theme.fuente; pixelSize: 10 }
                             }
                         }
                     }
