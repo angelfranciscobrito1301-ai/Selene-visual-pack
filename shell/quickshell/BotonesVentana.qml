@@ -53,6 +53,22 @@ PanelWindow {
     function accion(expr) {
         Quickshell.execDetached(["hyprctl", "dispatch", expr])
     }
+    // Minimizar = mandar al workspace especial SIN seguirla.
+    // Ojo Hyprland 0.57 Lua: window.move no tiene campo `silent`
+    // (se ignora sin error y la vista sigue a la ventana, que
+    // queda visible en el especial encima del escritorio: el
+    // fallo del video de Angel). Lo correcto es follow = false.
+    // Si el especial ya estaba visible (bug anterior o chip
+    // abierto), se esconde tras mover: minimizar siempre deja
+    // la ventana fuera de pantalla, solo en el dock.
+    function minimizar(addr) {
+        Quickshell.execDetached(["bash", "-c",
+            "addr=\"$1\"; "
+            + "hyprctl dispatch \"hl.dsp.window.move({ workspace = \\\"special:minimizadas\\\", follow = false, window = \\\"address:$addr\\\" })\"; "
+            + "if hyprctl monitors -j | grep -q 'special:minimizadas'; then "
+            + "hyprctl dispatch 'hl.dsp.workspace.toggle_special(\"minimizadas\")'; fi",
+            "selene-minimizar", addr])
+    }
     // Arrastrar/maximizar actuan sobre la activa: enfocar ESA
     // ventana primero, en la misma orden, para no tocar otra.
     function enfocarY(addr, expr) {
@@ -216,9 +232,7 @@ PanelWindow {
                     BotonVentana {
                         colorSuave: "#febc2e"; colorHover: "#ffd166"
                         simbolo: "—"
-                        onPulsado: ventana.accion(
-                            'hl.dsp.window.move({ workspace = "special:minimizadas", silent = true, window = "address:'
-                            + filaVentana.addr + '" })')
+                        onPulsado: ventana.minimizar(filaVentana.addr)
                     }
                     BotonVentana {
                         colorSuave: "#28c840"; colorHover: "#58e875"
