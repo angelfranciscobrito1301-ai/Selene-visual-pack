@@ -18,6 +18,17 @@ PanelWindow {
     exclusiveZone: 0
 
     property bool menuAbierto: false
+    // Rectangulo de seleccion al arrastrar con clic izquierdo
+    // en el escritorio vacio (Angel): aparece pasado un umbral
+    // de 4 px y se va al soltar. Solo visual: el escritorio no
+    // tiene iconos de archivos que seleccionar todavia.
+    property bool selActiva: false
+    property real selInicioX: 0
+    property real selInicioY: 0
+    property real selX: 0
+    property real selY: 0
+    property real selAncho: 0
+    property real selAlto: 0
     property real menuX: 0
     property real menuY: 0
     property bool esLive: false
@@ -98,16 +109,53 @@ PanelWindow {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onPressed: mouse => {
+            if (mouse.button === Qt.LeftButton && !ventana.menuAbierto) {
+                ventana.selInicioX = mouse.x
+                ventana.selInicioY = mouse.y
+                ventana.selX = mouse.x
+                ventana.selY = mouse.y
+                ventana.selAncho = 0
+                ventana.selAlto = 0
+            }
+        }
+        onPositionChanged: mouse => {
+            if (!(mouse.buttons & Qt.LeftButton) || ventana.menuAbierto)
+                return
+            var dx = mouse.x - ventana.selInicioX
+            var dy = mouse.y - ventana.selInicioY
+            if (!ventana.selActiva && Math.abs(dx) < 4 && Math.abs(dy) < 4)
+                return
+            ventana.selActiva = true
+            ventana.selX = Math.min(ventana.selInicioX, mouse.x)
+            ventana.selY = Math.min(ventana.selInicioY, mouse.y)
+            ventana.selAncho = Math.abs(dx)
+            ventana.selAlto = Math.abs(dy)
+        }
+        onReleased: ventana.selActiva = false
+        onCanceled: ventana.selActiva = false
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) {
                 ventana.menuX = Math.min(mouse.x, ventana.width - 268)
                 ventana.menuY = Math.min(mouse.y, ventana.height - 420)
                 ventana.menuAbierto = true
                 focoMenu.forceActiveFocus()
-            } else {
+            } else if (!ventana.selActiva) {
                 ventana.cerrar()
             }
+            ventana.selActiva = false
         }
+    }
+
+    Rectangle {
+        id: seleccion
+        visible: ventana.selActiva
+        x: ventana.selX; y: ventana.selY
+        width: ventana.selAncho; height: ventana.selAlto
+        radius: 4
+        color: Qt.rgba(Theme.acento1.r, Theme.acento1.g,
+                       Theme.acento1.b, 0.18)
+        border.color: Theme.acento1; border.width: 1
     }
 
     Rectangle {
