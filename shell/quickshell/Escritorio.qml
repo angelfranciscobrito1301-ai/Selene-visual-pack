@@ -18,6 +18,7 @@ PanelWindow {
     exclusiveZone: 0
 
     property bool menuAbierto: false
+    property bool soltandoArchivos: false
     // Rectangulo de seleccion al arrastrar con clic izquierdo
     // en el escritorio vacio (Angel): aparece pasado un umbral
     // de 4 px y se va al soltar. Solo visual: el escritorio no
@@ -104,6 +105,54 @@ PanelWindow {
             ejecutar("selene-instalador")
         else if (id === "aplicaciones") { ventana.cerrar(); ventana.menuClicked() }
         else if (id === "ajustes") { ventana.cerrar(); ventana.ajustesClicked() }
+    }
+
+    function soltarArchivos(urls) {
+        var rutas = []
+        for (var i = 0; i < urls.length; i++) {
+            var u = urls[i].toString()
+            if (u.startsWith("file://"))
+                rutas.push(decodeURIComponent(u.substring(7)))
+        }
+        if (rutas.length === 0) return
+        var dir = ventana.carpetaEscritorio || "$HOME"
+        var script = (dir === "$HOME" ? "d=\"$HOME\"; n=0; "
+            : "d='" + dir.replace(/'/g, "'\\''") + "'; n=0; ")
+        for (var j = 0; j < rutas.length; j++) {
+            var r = rutas[j].replace(/'/g, "'\\''")
+            script += "src='" + r + "'; "
+                + "if [ -e \"$src\" ]; then base=$(basename \"$src\"); "
+                + "dest=\"$d/$base\"; i=2; "
+                + "while [ -e \"$dest\" ]; do case \"$base\" in *.*) dest=\"$d/${base%.*} ($i).${base##*.}\";; *) dest=\"$d/$base ($i)\";; esac; i=$((i+1)); done; cp -r -- \"$src\" \"$dest\" && n=$((n+1)); fi; "
+        }
+        script += "notify-send 'Selene OS' \"Copiado(s) al escritorio: $n\""
+        Quickshell.execDetached(["bash", "-c", script])
+    }
+
+    DropArea {
+        anchors.fill: parent
+        onEntered: drag => {
+            if (drag.hasUrls) {
+                ventana.soltandoArchivos = true
+                drag.accept(Qt.CopyAction)
+            } else drag.accepted = false
+        }
+        onExited: ventana.soltandoArchivos = false
+        onDropped: drop => {
+            ventana.soltandoArchivos = false
+            if (drop.hasUrls) {
+                ventana.soltarArchivos(drop.urls)
+                drop.accept(Qt.CopyAction)
+            }
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: ventana.soltandoArchivos
+        color: Qt.rgba(Theme.acento1.r, Theme.acento1.g,
+                       Theme.acento1.b, 0.12)
+        border.color: Theme.acento1; border.width: 3
     }
 
     MouseArea {
