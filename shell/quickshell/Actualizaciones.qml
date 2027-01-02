@@ -23,6 +23,7 @@ PanelWindow {
     property bool visualPendiente: false
     property bool visualCancelado: false
     property bool archPendiente: false
+    property bool archTrasVisual: false
     property bool errorVisual: false
     property bool instalandoVisual: false
     property string estadoVisual: ""
@@ -91,6 +92,31 @@ PanelWindow {
         comprobandoVisual = true
         lectorVisual.running = true
     }
+    // Un solo boton para todo (Angel): si hay pack visual se
+    // instala primero y, si tambien hay paquetes Arch, al
+    // terminar se abre la terminal de pacman. Sin pack, directo
+    // a Arch. Nada se instala sin tocar Actualizar ahora.
+    function actualizarArch() {
+        abierto = false
+        // Terminal visible: el usuario ve todo y confirma con su
+        // contrasena. Aviso de kernel sin reinicio forzado.
+        Quickshell.execDetached(["bash", "-c",
+            "kitty -e bash -c 'sudo pacman -Syu; echo; " +
+            "if [ ! -d /usr/lib/modules/$(uname -r) ]; then " +
+            "echo \"Kernel nuevo instalado: reinicia cuando quieras para usarlo.\"; fi; " +
+            "echo \"Pulsa Enter para cerrar.\"; read'"])
+    }
+    function actualizarAhora() {
+        if (instalandoVisual) return
+        if (visualDisponible !== "") {
+            archTrasVisual = pendientes.length > 0
+            instalandoVisual = true
+            estadoVisual = ""
+            instaladorVisual.running = true
+        } else if (pendientes.length > 0) {
+            actualizarArch()
+        }
+    }
     // Aplica la salida del lector: json de estado fresco, o la
     // linea que imprime --check si el json no aparecio. Cualquier
     // otra cosa es error visible, nunca "al dia" inventado.
@@ -158,7 +184,7 @@ PanelWindow {
     }
     // Pack visual desde el GitHub de Angel: busca solo al abrir y se
     // instala desde este panel, sin terminal ni comandos. El clic en
-    // "Instalar pack visual" es la confirmacion del usuario.
+    // "Actualizar ahora" es la confirmacion del usuario.
     Process {
         id: lectorVisual
         command: ["bash", "-c",
@@ -199,6 +225,11 @@ PanelWindow {
                     ventana.estadoVisual = "No se pudo instalar. Revisa tu conexion y prueba de nuevo."
                 }
                 ventana.comprobarVisual(true)
+                if (ventana.archTrasVisual) {
+                    ventana.archTrasVisual = false
+                    if (text.indexOf("instalado") >= 0)
+                        ventana.actualizarArch()
+                }
             }
         }
     }
@@ -321,7 +352,7 @@ PanelWindow {
                 font { family: Theme.fuente; pixelSize: 14 }
             }
             Rectangle {
-                width: parent.width; height: 300
+                width: parent.width; height: 240
                 radius: Theme.radio
                 color: Theme.panelSolido
                 border.color: Theme.borde; border.width: 1
@@ -372,7 +403,7 @@ PanelWindow {
             Text {
                 width: parent.width; wrapMode: Text.Wrap
                 visible: ventana.visualDisponible !== ""
-                text: "Nada se instala sin tu permiso: el pack visual se instala con el boton de abajo."
+                text: "Nada se instala sin tu permiso: Actualizar ahora instala todo lo de la lista."
                 color: Theme.textoSuave
                 font { family: Theme.fuente; pixelSize: 12 }
             }
@@ -390,62 +421,22 @@ PanelWindow {
                 spacing: 10
                 Rectangle {
                     width: 190; height: 44; radius: 22
-                    color: ventana.pendientes.length > 0 ? Theme.acento1 : Theme.borde
+                    color: (ventana.visualDisponible !== "" ||
+                            ventana.pendientes.length > 0)
+                           ? Theme.acento1 : Theme.borde
                     Text {
                         anchors.centerIn: parent
-                        text: "Actualizar ahora"
+                        text: ventana.instalandoVisual
+                              ? "Instalando…" : "Actualizar ahora"
                         color: Theme.texto
                         font { family: Theme.fuente; pixelSize: 15; bold: true }
                     }
                     MouseArea {
                         anchors.fill: parent
-                        enabled: ventana.pendientes.length > 0
-                        onClicked: {
-                            ventana.abierto = false
-                            // Terminal visible: el usuario ve todo y confirma
-                            // con su contrasena. Al terminar, aviso de kernel
-                            // sin reinicio forzado.
-                            Quickshell.execDetached(["bash", "-c",
-                                "kitty -e bash -c 'sudo pacman -Syu; echo; " +
-                                "if [ ! -d /usr/lib/modules/$(uname -r) ]; then " +
-                                "echo \"Kernel nuevo instalado: reinicia cuando quieras para usarlo.\"; fi; " +
-                                "echo \"Pulsa Enter para cerrar.\"; read'"])
-                        }
-                    }
-                }
-                Rectangle {
-                    width: 200; height: 44; radius: 22
-                    visible: ventana.visualDisponible !== ""
-                    color: Theme.acento2
-                    Text {
-                        anchors.centerIn: parent
-                        text: ventana.instalandoVisual ? "Instalando…" : "Instalar pack visual"
-                        color: Theme.texto
-                        font { family: Theme.fuente; pixelSize: 15; bold: true }
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: !ventana.instalandoVisual
-                        onClicked: {
-                            ventana.instalandoVisual = true
-                            ventana.estadoVisual = ""
-                            instaladorVisual.running = true
-                        }
-                    }
-                }
-                Rectangle {
-                    width: 130; height: 44; radius: 22
-                    color: Theme.panelSolido
-                    border.color: Theme.acento2; border.width: 1
-                    Text {
-                        anchors.centerIn: parent
-                        text: "Ahora no"
-                        color: Theme.texto
-                        font { family: Theme.fuente; pixelSize: 15; bold: true }
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: ventana.abierto = false
+                        enabled: !ventana.instalandoVisual &&
+                                 (ventana.visualDisponible !== "" ||
+                                  ventana.pendientes.length > 0)
+                        onClicked: ventana.actualizarAhora()
                     }
                 }
                 Rectangle {
@@ -462,6 +453,21 @@ PanelWindow {
                     MouseArea {
                         anchors.fill: parent
                         onClicked: { ventana.comprobar(true); ventana.comprobarVisual(true) }
+                    }
+                }
+                Rectangle {
+                    width: 130; height: 44; radius: 22
+                    color: Theme.panelSolido
+                    border.color: Theme.acento2; border.width: 1
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Ahora no"
+                        color: Theme.texto
+                        font { family: Theme.fuente; pixelSize: 15; bold: true }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: ventana.abierto = false
                     }
                 }
             }
