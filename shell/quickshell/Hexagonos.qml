@@ -63,41 +63,53 @@ PanelWindow {
             }
         }
     }
+    function procesarMedidor(texto) {
+        var l = texto.trim().split("\n")
+        for (var i = 0; i < l.length; i++) {
+            var q = l[i].split("|")
+            if (q.length < 2 || q[1] === "") continue
+            if (q[0] === "UP") ventana.encendido = q[1]
+            else if (q[0] === "DATE") ventana.fecha = q[1]
+            else if (q[0] === "TIME") ventana.hora = q[1]
+            else if (q[0] === "CPU") ventana.cpu = q[1]
+            else if (q[0] === "RAM") ventana.ram = q[1]
+            else if (q[0] === "SWAP") ventana.swap = q[1]
+            else if (q[0] === "TEMP") ventana.temp = q[1]
+            else if (q[0] === "HOME") ventana.homeUsado = q[1]
+            else if (q[0] === "ROOT") ventana.rootUsado = q[1]
+            else if (q[0] === "DISK_sda") ventana.discoA = q[1]
+            else if (q[0] === "DISK_sdb") ventana.discoB = q[1]
+        }
+    }
+    property int lectorEdad: 0
     Process {
         id: lector
+        // CPU/RAM/SWAP van PRIMERO y se parsean al llegar (ver
+        // waitForEnd abajo): si df o temp se cuelgan en una
+        // maquina, el medidor igual muestra datos reales.
         command: ["bash", "-c",
-            "awk '{d=int($1/86400); h=int(($1%86400)/3600); m=int(($1%3600)/60); if(d>0) printf \"UP|%dd %dh %dm\n\",d,h,m; else printf \"UP|%dh %dm\n\",h,m}' /proc/uptime; " +
-            "date '+DATE|%B %d, %Y%nTIME|%H:%M'; " +
             "read _ u1 n1 s1 i1 w1 _ < /proc/stat; sleep 0.25; read _ u2 n2 s2 i2 w2 _ < /proc/stat; " +
             "awk -v du=$((u2+n2+s2-u1-n1-s1)) -v dt=$((u2+n2+s2+i2+w2-u1-n1-s1-i1-w1)) 'BEGIN{printf \"CPU|%d%%\n\", (dt>0?du*100/dt:0)}'; " +
             "awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} /SwapTotal/{st=$2} /SwapFree/{sf=$2} END{printf \"RAM|%d%%\n\", (t>0?(t-a)*100/t:0); printf \"SWAP|%d%%\n\", (st>0?(st-sf)*100/st:0)}' /proc/meminfo; " +
+            "awk '{d=int($1/86400); h=int(($1%86400)/3600); m=int(($1%3600)/60); if(d>0) printf \"UP|%dd %dh %dm\n\",d,h,m; else printf \"UP|%dh %dm\n\",h,m}' /proc/uptime; " +
+            "date '+DATE|%B %d, %Y%nTIME|%H:%M'; " +
             "t=''; for f in /sys/class/hwmon/hwmon*/temp*_input /sys/class/thermal/thermal_zone*/temp; do [ -r \"$f\" ] && t=$(awk '{printf \"%.0f\", $1/1000}' \"$f\") && break; done; echo \"TEMP|${t:---}\"; " +
-            "df -h /home / 2>/dev/null | awk 'NR==2{print \"HOME|\" $3} NR==3{print \"ROOT|\" $3}'; " +
+            "timeout 2 df -h /home / 2>/dev/null | awk 'NR==2{print \"HOME|\" $3} NR==3{print \"ROOT|\" $3}'; " +
             "awk '$3==\"sda\"||$3==\"sdb\"{printf \"DISK_%s|%.1fM\n\", $3, ($6+$10)*512/1048576}' /proc/diskstats"]
         stdout: StdioCollector {
-            onStreamFinished: {
-                var l = text.trim().split("\n")
-                for (var i = 0; i < l.length; i++) {
-                    var q = l[i].split("|")
-                    if (q.length < 2) continue
-                    if (q[0] === "UP") ventana.encendido = q[1]
-                    else if (q[0] === "DATE") ventana.fecha = q[1]
-                    else if (q[0] === "TIME") ventana.hora = q[1]
-                    else if (q[0] === "CPU") ventana.cpu = q[1]
-                    else if (q[0] === "RAM") ventana.ram = q[1]
-                    else if (q[0] === "SWAP") ventana.swap = q[1]
-                    else if (q[0] === "TEMP") ventana.temp = q[1]
-                    else if (q[0] === "HOME") ventana.homeUsado = q[1] || "--"
-                    else if (q[0] === "ROOT") ventana.rootUsado = q[1] || "--"
-                    else if (q[0] === "DISK_sda") ventana.discoA = q[1]
-                    else if (q[0] === "DISK_sdb") ventana.discoB = q[1]
-                }
-            }
+            // Sin esperar al final: antes, si el bash se colgaba
+            // en df/temp, CPU/RAM/Swap quedaban en "--" siempre.
+            waitForEnd: false
+            onDataChanged: ventana.procesarMedidor(text)
+            onStreamFinished: ventana.procesarMedidor(text)
         }
     }
     // 5 s: medidor al dia sin gastar CPU (prioridad gamer)
     Timer { interval: 5000; running: true; repeat: true; triggeredOnStart: true
-            onTriggered: if (!lector.running) lector.running = true }
+            onTriggered: {
+                if (!lector.running) { ventana.lectorEdad = 0; lector.running = true }
+                else if (++ventana.lectorEdad >= 2) { lector.running = false; ventana.lectorEdad = 0 }
+            } }
 
     Image {
         x: 10; y: 0; width: 270; height: 504
