@@ -19,7 +19,7 @@ ShellRoot {
     Bar {
         onMenuClicked: lanzador.toggle()
         onCalendarioClicked: calendario.toggle()
-        onControlesClicked: controles.toggle()
+        onControlesSeccion: function(sec) { controles.abrirSeccion(sec) }
         onActualizacionesClicked: actualizaciones.toggle()
         onCortafuegosClicked: cortafuegos.toggle()
         onDashboardClicked: dash.toggle()

@@ -13,7 +13,25 @@ import Quickshell.Io
 PanelWindow {
     id: ventana
     property bool abierto: false
-    function toggle() { abierto = !abierto; if (abierto) refrescar() }
+    // 1 ene 2027 (Angel): cada icono de la barra abre su propia
+    // pantalla. Antes wifi, bluetooth, volumen, brillo y bateria
+    // abrian el mismo Controles mezclado. "todo" = panel completo
+    // (Dashboard/IPC); el resto muestra solo su seccion.
+    property string seccion: "todo"
+    readonly property string titulo: seccion === "wifi" ? "Wi-Fi"
+        : seccion === "bluetooth" ? "Bluetooth"
+        : seccion === "volumen" ? "Volumen"
+        : seccion === "brillo" ? "Brillo"
+        : seccion === "bateria" ? "Batería" : "Controles"
+    function mostrar(sec) { return seccion === "todo" || seccion === sec }
+    function abrirSeccion(sec) {
+        if (abierto && seccion === sec) { abierto = false; return }
+        seccion = sec; abierto = true; refrescar()
+    }
+    function toggle() {
+        if (abierto && seccion === "todo") { abierto = false; return }
+        seccion = "todo"; abierto = true; refrescar()
+    }
     function cerrar() { abierto = false }
     function refrescar() { if (!lector.running) lector.running = true }
 
@@ -290,7 +308,7 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Text {
-                    text: "Controles"
+                    text: ventana.titulo
                     color: Theme.texto
                     font { family: Theme.fuente; pixelSize: 18; bold: true }
                 }
@@ -301,6 +319,7 @@ PanelWindow {
             // Volumen (PipeWire/wpctl)
             RowLayout {
                 Layout.fillWidth: true; spacing: 10
+                visible: ventana.mostrar("volumen")
                 Text {
                     text: ventana.silencio ? "󰖁" : "󰕾"
                     color: Theme.acentoSuave
@@ -326,7 +345,7 @@ PanelWindow {
             // Brillo (brightnessctl); se oculta si no hay control de brillo
             RowLayout {
                 Layout.fillWidth: true; spacing: 10
-                visible: ventana.brillo >= 0
+                visible: ventana.mostrar("brillo") && ventana.brillo >= 0
                 Text {
                     text: "󰃠"
                     color: Theme.acentoSuave
@@ -347,7 +366,7 @@ PanelWindow {
             // Bateria y ahorro de energia
             RowLayout {
                 Layout.fillWidth: true
-                visible: ventana.bateria !== ""
+                visible: ventana.mostrar("bateria") && ventana.bateria !== ""
                 Text {
                     text: "󰁹 Batería: " + ventana.bateria
                     color: Theme.texto
@@ -357,7 +376,7 @@ PanelWindow {
             }
             RowLayout {
                 Layout.fillWidth: true; spacing: 8
-                visible: ventana.perfilEnergia !== ""
+                visible: ventana.mostrar("bateria") && ventana.perfilEnergia !== ""
                 Text {
                     text: "Energía:"
                     color: Theme.textoSuave
@@ -393,6 +412,7 @@ PanelWindow {
             // Wi-Fi (NetworkManager/nmcli)
             RowLayout {
                 Layout.fillWidth: true
+                visible: ventana.mostrar("wifi")
                 Text {
                     text: "󰖩 Wi-Fi"
                     color: Theme.texto
@@ -406,7 +426,7 @@ PanelWindow {
                 }
             }
             Repeater {
-                model: ventana.wifiEncendido ? ventana.redes : []
+                model: ventana.mostrar("wifi") && ventana.wifiEncendido ? ventana.redes : []
                 Rectangle {
                     required property var modelData
                     Layout.fillWidth: true; height: 34; radius: 10
@@ -443,7 +463,7 @@ PanelWindow {
             }
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 8
-                visible: ventana.wifiEncendido && ventana.redSeleccionada !== ""
+                visible: ventana.mostrar("wifi") && ventana.wifiEncendido && ventana.redSeleccionada !== ""
                 Text {
                     text: "Contraseña de " + ventana.redSeleccionada
                     color: Theme.texto
@@ -501,7 +521,7 @@ PanelWindow {
                 }
             }
             Text {
-                visible: ventana.wifiEncendido && ventana.redes.length === 0
+                visible: ventana.mostrar("wifi") && ventana.wifiEncendido && ventana.redes.length === 0
                 text: "Buscando redes…"
                 color: Theme.textoSuave
                 font { family: Theme.fuente; pixelSize: 12 }
@@ -510,6 +530,7 @@ PanelWindow {
             // Bluetooth (bluez/bluetoothctl)
             RowLayout {
                 Layout.fillWidth: true
+                visible: ventana.mostrar("bluetooth")
                 Text {
                     text: "󰂯 Bluetooth"
                     color: Theme.texto
@@ -523,7 +544,7 @@ PanelWindow {
                 }
             }
             Rectangle {
-                visible: ventana.btEncendido
+                visible: ventana.mostrar("bluetooth") && ventana.btEncendido
                 Layout.fillWidth: true; height: 36; radius: 10
                 color: ventana.buscandoBt ? Theme.borde : Theme.acento2
                 Text {
@@ -539,7 +560,7 @@ PanelWindow {
                 }
             }
             Repeater {
-                model: ventana.btEncendido ? ventana.dispositivosBt : []
+                model: ventana.mostrar("bluetooth") && ventana.btEncendido ? ventana.dispositivosBt : []
                 Rectangle {
                     required property var modelData
                     Layout.fillWidth: true; height: 38; radius: 10
@@ -573,7 +594,7 @@ PanelWindow {
                 }
             }
             Text {
-                visible: ventana.btEncendido && ventana.estadoBt !== ""
+                visible: ventana.mostrar("bluetooth") && ventana.btEncendido && ventana.estadoBt !== ""
                 text: ventana.estadoBt
                 color: Theme.textoSuave
                 wrapMode: Text.Wrap
@@ -581,7 +602,7 @@ PanelWindow {
                 font { family: Theme.fuente; pixelSize: 11 }
             }
             Text {
-                visible: ventana.btEncendido && ventana.dispositivosBt.length === 0
+                visible: ventana.mostrar("bluetooth") && ventana.btEncendido && ventana.dispositivosBt.length === 0
                       && ventana.estadoBt === ""
                 text: "Sin dispositivos todavia. Toca Buscar dispositivos y pon el tuyo en modo emparejamiento."
                 color: Theme.textoSuave

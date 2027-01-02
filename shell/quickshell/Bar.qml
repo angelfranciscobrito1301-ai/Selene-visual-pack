@@ -80,7 +80,7 @@ PanelWindow {
     function ocultarTooltip() { tooltipTexto = "" }
     signal menuClicked()
     signal calendarioClicked()
-    signal controlesClicked()
+    signal controlesSeccion(string seccion)
     signal actualizacionesClicked()
     signal cortafuegosClicked()
     signal dashboardClicked()
@@ -401,7 +401,7 @@ PanelWindow {
                 etiqueta: bar.wifiIcono()
                 tooltip: bar.wifiActivo ? "Wi-Fi: " + bar.wifiTexto + (bar.wifiSenal >= 0 ? " · " + bar.wifiSenal + "%" : "") : "Wi-Fi sin conexión"
                 activo: bar.wifiActivo
-                onPulsado: bar.controlesClicked()
+                onPulsado: bar.controlesSeccion("wifi")
             }
             BotonBarra {
                 visible: Preferencias.barraBluetooth
@@ -409,7 +409,7 @@ PanelWindow {
                 etiqueta: bar.btActivo ? "󰂯" : "󰂲"
                 tooltip: bar.btActivo ? "Bluetooth activado" : "Bluetooth desactivado"
                 activo: bar.btActivo
-                onPulsado: bar.controlesClicked()
+                onPulsado: bar.controlesSeccion("bluetooth")
             }
             BotonBarra {
                 visible: Preferencias.barraVolumen
@@ -421,7 +421,7 @@ PanelWindow {
                 tooltip: sink && sink.audio
                     ? (sink.audio.muted ? "Volumen silenciado" : "Volumen " + Math.round(sink.audio.volume * 100) + "%")
                     : "Volumen"
-                onPulsado: bar.controlesClicked()
+                onPulsado: bar.controlesSeccion("volumen")
                 onRueda: direccion => Quickshell.execDetached(["bash", "-c",
                     direccion === 0
                         ? "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
@@ -433,7 +433,7 @@ PanelWindow {
                 etiqueta: "󰃠"
                 ruedaDerecha: true
                 tooltip: "Brillo " + bar.brilloPct + "%"
-                onPulsado: bar.controlesClicked()
+                onPulsado: bar.controlesSeccion("brillo")
                 onRueda: direccion => {
                     if (direccion !== 0)
                         Quickshell.execDetached(["brightnessctl", "set", direccion > 0 ? "5%+" : "5%-"])
@@ -445,7 +445,7 @@ PanelWindow {
                 textoEtiqueta: bat ? Math.round(bat.percentage * 100) + "%" : ""
                 etiqueta: "󰁹"
                 tooltip: bat ? "Batería " + Math.round(bat.percentage * 100) + "%" : "Batería"
-                onPulsado: bar.controlesClicked()
+                onPulsado: bar.controlesSeccion("bateria")
             }
             BotonBarra {
                 visible: Preferencias.barraActualizaciones
