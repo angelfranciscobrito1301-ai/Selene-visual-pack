@@ -95,9 +95,32 @@ PanelWindow {
     property real menuX: 0
     property real menuY: 0
     function abrirMenu(x, y) {
-        menuX = Math.max(6, Math.min(x, bar.width - 226))
-        menuY = Math.max(6, Math.min(y, bar.height - 226))
+        // La superficie crece a 280 al abrir (implicitWidth/Height):
+        // clampar contra ese tamano final, no contra el cerrado
+        // (88), o menuY quedaba pegado arriba y en barra de abajo
+        // el menu nacia fuera de sitio.
+        var anchoFinal = bar.vertical ? 280 : bar.width
+        var altoFinal = bar.vertical ? bar.height : 280
+        menuX = Math.max(6, Math.min(x, anchoFinal - 226))
+        menuY = Math.max(6, Math.min(y, altoFinal - 232))
         menuAbierto = true
+    }
+    // Clic derecho en cualquier punto de la barra. OJO: nunca
+    // mapToItem(bar, ...): bar es el PanelWindow (ventana, no
+    // Item) y el handler moria con error sin abrir nada (v3.48,
+    // Angel: "no hace nada"). Coordenadas a mano: fondoBarra es
+    // hijo directo de la superficie, item es descendiente suyo.
+    function abrirMenuDesde(item, mouse) {
+        var p = item.mapToItem(fondoBarra, mouse.x, mouse.y)
+        var x = fondoBarra.x + p.x
+        var y = fondoBarra.y + p.y
+        if (!bar.vertical)
+            y = bar.posicion === "abajo" ? 280 - 36 - 232 : 48
+        else if (bar.posicion === "derecha")
+            x = 280 - 226
+        else
+            x = bar.anchoZona + 6
+        bar.abrirMenu(x, y)
     }
 
     property string wifiTexto: "Wi-Fi"
@@ -181,6 +204,9 @@ PanelWindow {
         property string textoEtiqueta: ""
         property string tooltip: ""
         property bool activo: true
+        // Volumen/brillo conservan su clic derecho (rueda(0));
+        // el resto de iconos abre el menu de personalizacion.
+        property bool ruedaDerecha: false
         signal pulsado()
         signal rueda(int direccion)
         Layout.alignment: Qt.AlignCenter
@@ -218,8 +244,10 @@ PanelWindow {
             onExited: bar.ocultarTooltip()
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: mouse => {
-                if (mouse.button === Qt.RightButton) btn.rueda(0)
-                else btn.pulsado()
+                if (mouse.button === Qt.RightButton) {
+                    if (btn.ruedaDerecha) btn.rueda(0)
+                    else bar.abrirMenuDesde(btn, mouse)
+                } else btn.pulsado()
             }
             onWheel: wheel => btn.rueda(wheel.angleDelta.y > 0 ? 1 : -1)
         }
@@ -248,11 +276,7 @@ PanelWindow {
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.RightButton
-            onClicked: function(mouse) {
-                var p = fondoBarra.mapToItem(bar, mouse.x, mouse.y)
-                bar.abrirMenu(p.x, bar.vertical ? p.y
-                    : bar.posicion === "abajo" ? bar.height - 226 : 48)
-            }
+            onClicked: mouse => bar.abrirMenuDesde(fondoBarra, mouse)
         }
 
         GridLayout {
@@ -294,7 +318,12 @@ PanelWindow {
                     hoverEnabled: true
                     onEntered: bar.mostrarTooltip("Menú de aplicaciones", parent)
                     onExited: bar.ocultarTooltip()
-                    onClicked: bar.menuClicked()
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton)
+                            bar.abrirMenuDesde(parent, mouse)
+                        else bar.menuClicked()
+                    }
                 }
             }
 
@@ -320,7 +349,12 @@ PanelWindow {
                         }
                         MouseArea {
                             anchors.fill: parent
-                            onClicked: modelData.activate()
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.RightButton)
+                                    bar.abrirMenuDesde(parent, mouse)
+                                else modelData.activate()
+                            }
                         }
                     }
                 }
@@ -349,7 +383,15 @@ PanelWindow {
                         : Preferencias.reloj24h ? "ddd dd MMM  hh:mm"
                                               : "ddd dd MMM  h:mm AP")
                 }
-                MouseArea { anchors.fill: parent; onClicked: bar.calendarioClicked() }
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton)
+                            bar.abrirMenuDesde(reloj, mouse)
+                        else bar.calendarioClicked()
+                    }
+                }
             }
             Item { Layout.fillWidth: true; Layout.fillHeight: true }
 
@@ -373,6 +415,7 @@ PanelWindow {
                 visible: Preferencias.barraVolumen
                 textoEtiqueta: sink && sink.audio
                     ? Math.round(sink.audio.volume * 100) + "%" : ""
+                ruedaDerecha: true
                 readonly property var sink: Pipewire.defaultAudioSink
                 etiqueta: sink && sink.audio && sink.audio.muted ? "󰖁" : "󰕾"
                 tooltip: sink && sink.audio
@@ -388,6 +431,7 @@ PanelWindow {
                 visible: Preferencias.barraBrillo && bar.brilloPct >= 0
                 textoEtiqueta: bar.brilloPct + "%"
                 etiqueta: "󰃠"
+                ruedaDerecha: true
                 tooltip: "Brillo " + bar.brilloPct + "%"
                 onPulsado: bar.controlesClicked()
                 onRueda: direccion => {
@@ -454,7 +498,12 @@ PanelWindow {
                     hoverEnabled: true
                     onEntered: bar.mostrarTooltip("Sesión", parent)
                     onExited: bar.ocultarTooltip()
-                    onClicked: bar.sesionClicked()
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton)
+                            bar.abrirMenuDesde(parent, mouse)
+                        else bar.sesionClicked()
+                    }
                 }
             }
         }
