@@ -39,16 +39,70 @@ PanelWindow {
         top: true; bottom: true
     }
     margins { left: 10; right: 10 }
-    implicitWidth: 264
+    implicitWidth: menuAbierto ? 340 : 264
+    property bool menuAbierto: false
+    property var menuDatos: ({})
+    property real menuY: 0
+    signal ajustesDockClicked()
+    function abrirMenu(datos, y) {
+        menuDatos = datos
+        menuY = Math.max(6, Math.min(y, dock.height - 210))
+        menuAbierto = true
+    }
+    function guardarFijadas(fijadas, desfijadas) {
+        Quickshell.execDetached(["python3", "-c",
+            "import json,os,sys; p=os.path.expanduser('~/.config/selene/ajustes.json');"
+            + " d={};"
+            + " \ntry: d=json.load(open(p))"
+            + " \nexcept Exception: pass"
+            + " \nd['dockFijadas']=json.loads(sys.argv[1]); d['dockDesfijadas']=json.loads(sys.argv[2])"
+            + " \nos.makedirs(os.path.dirname(p),exist_ok=True); json.dump(d,open(p,'w'))",
+            JSON.stringify(fijadas), JSON.stringify(desfijadas)])
+    }
+    function alternarFijada(datos) {
+        var fij = (Preferencias.dockFijadas || []).slice()
+        var des = (Preferencias.dockDesfijadas || []).slice()
+        var id = datos.clase || datos.accion || datos.etiqueta
+        if (datos.fijada) {
+            fij = fij.filter(function(e) { return (e.clase || e.accion) !== id })
+            if (datos.esBase && des.indexOf(id) < 0) des.push(id)
+        } else {
+            des = des.filter(function(e) { return e !== id })
+            if (!datos.esBase) fij.push({ clase: datos.clase || "",
+                etiqueta: datos.etiqueta || datos.clase,
+                icono: datos.icono || "", cmd: datos.cmd || "",
+                accion: datos.accion || "" })
+        }
+        dock.guardarFijadas(fij, des)
+    }
+    function abrirDatos(datos) {
+        if (datos.address) { dock.restaurar(datos.address, datos.minimizada); return }
+        if (datos.accion === "menu") dock.menuClicked()
+        else if (datos.accion === "tienda") dock.tiendaClicked()
+        else if (datos.accion === "ajustes") dock.ajustesClicked()
+        else if (datos.cmd) proc.exec(["bash", "-c", datos.cmd])
+        else {
+            try {
+                var e = DesktopEntries.heuristicLookup(datos.clase)
+                if (e) { e.execute(); return }
+            } catch (err) {}
+            if (datos.clase) proc.exec(["bash", "-c", datos.clase.toLowerCase()])
+        }
+    }
     // Superficie ancha para que el tooltip no se recorte; la mascara
     // limita el clic a la pastilla del dock y, al pasar el mouse, a
     // la franja del tooltip. Sin mascara, el resto es transparente
     // pero bloquearia el clic derecho del escritorio.
     mask: Region {
-        x: dock.oculto ? (dock.aLaDerecha ? 264 - 14 : 0)
-            : dock.aLaDerecha && dock.hover < 0 && dock.hoverVentana < 0 ? 264 - 76 : 0; y: 0
+        // Con el menu abierto la mascara cubre toda la superficie
+        // (340): si no, al salir el hover del icono la mascara
+        // volvia a 76 y el menu quedaba sin clics (y a la derecha
+        // la pastilla quedaba fuera de la mascara).
+        x: dock.oculto ? (dock.aLaDerecha ? dock.width - 14 : 0)
+            : dock.menuAbierto ? 0
+            : dock.aLaDerecha && dock.hover < 0 && dock.hoverVentana < 0 ? dock.width - 76 : 0; y: 0
         width: dock.oculto ? 14
-            : dock.hover >= 0 || dock.hoverVentana >= 0 ? 264 : 76
+            : dock.menuAbierto || dock.hover >= 0 || dock.hoverVentana >= 0 ? dock.width : 76
         height: dock.height
     }
 
@@ -76,7 +130,7 @@ PanelWindow {
         return false
     }
     readonly property bool oculto: dock.cubierto && !dock.revelado
-        && dock.hover < 0 && dock.hoverVentana < 0
+        && dock.hover < 0 && dock.hoverVentana < 0 && !dock.menuAbierto
     Timer {
         id: temporizadorOcultar
         interval: 450
@@ -171,10 +225,21 @@ PanelWindow {
     // Fijas con su indicador de abierta/minimizada.
     property var entradas: {
         var lista = []
-        for (var i = 0; i < dock.apps.length; i++) {
-            var a = dock.apps[i]
+        var des = Preferencias.dockDesfijadas || []
+        var todas = dock.apps.slice()
+        var extras = Preferencias.dockFijadas || []
+        for (var k = 0; k < extras.length; k++)
+            todas.push({ icono: extras[k].icono || "", clase: extras[k].clase || "",
+                         etiqueta: extras[k].etiqueta || extras[k].clase,
+                         cmd: extras[k].cmd || "", accion: extras[k].accion || "",
+                         extra: true })
+        for (var i = 0; i < todas.length; i++) {
+            var a = todas[i]
+            var idA = a.clase || a.accion || a.etiqueta
+            if (!a.extra && des.indexOf(idA) >= 0) continue
             var e = { icono: a.icono, logo: !!a.logo, etiqueta: a.etiqueta,
-                      accion: a.accion || "", cmd: a.cmd || "", clase: a.clase || "" }
+                      accion: a.accion || "", cmd: a.cmd || "", clase: a.clase || "",
+                      fijada: true, esBase: !a.extra }
             var info = dock.infoVentana(e.clase)
             e.abierta = info.abierta; e.minimizada = info.minimizada
             e.address = info.address; e.titulo = info.titulo; e.cuenta = info.cuenta
@@ -282,6 +347,8 @@ PanelWindow {
                             scale: entrada.escala
                             Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                             source: modelData.logo ? Qt.resolvedUrl("logo-selene-os.png")
+                                : modelData.icono && modelData.icono.indexOf("/") >= 0
+                                  ? modelData.icono
                                 : "file:///usr/share/icons/Selene/scalable/apps/" + modelData.icono + ".svg"
                             sourceClipRect: modelData.logo ? Qt.rect(90, 95, 330, 220) : Qt.rect(0, 0, 0, 0)
                             fillMode: Image.PreserveAspectFit
@@ -328,15 +395,20 @@ PanelWindow {
                     MouseArea {
                         anchors.fill: parent
                         hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                         onEntered: { dock.hover = index; dock.revelar() }
                         onExited: { if (dock.hover === index) dock.hover = -1; dock.esconderPronto() }
-                        onClicked: {
-                            if (modelData.abierta && modelData.address)
+                        onClicked: function(mouse) {
+                            if (mouse.button === Qt.RightButton) {
+                                var p = entrada.mapToItem(null, 0, 0) // null, no dock: dock es PanelWindow (bug v3.48)
+                                dock.abrirMenu(modelData, p.y)
+                            } else if (modelData.abierta && modelData.address)
                                 dock.restaurar(modelData.address, modelData.minimizada)
                             else if (modelData.accion === "menu") dock.menuClicked()
                             else if (modelData.accion === "tienda") dock.tiendaClicked()
                             else if (modelData.accion === "ajustes") dock.ajustesClicked()
-                            else proc.exec(["bash", "-c", modelData.cmd])
+                            else if (modelData.cmd) proc.exec(["bash", "-c", modelData.cmd])
+                            else dock.abrirDatos(modelData)
                         }
                     }
                 }
@@ -426,10 +498,82 @@ PanelWindow {
                         onEntered: { dock.hoverVentana = index; dock.revelar() }
                         onExited: { if (dock.hoverVentana === index) dock.hoverVentana = -1; dock.esconderPronto() }
                         onClicked: function(mouse) {
-                            if (mouse.button === Qt.RightButton)
-                                dock.cerrar(modelData.address)
-                            else
+                            if (mouse.button === Qt.RightButton) {
+                                var p = ventana.mapToItem(null, 0, 0)
+                                var fij = (Preferencias.dockFijadas || []).some(
+                                    function(e) { return e.clase === modelData.clase })
+                                dock.abrirMenu({ etiqueta: modelData.etiqueta,
+                                    clase: modelData.clase, icono: modelData.icono,
+                                    address: modelData.address,
+                                    minimizada: modelData.minimizada,
+                                    fijada: fij, esBase: false }, p.y)
+                            } else
                                 dock.restaurar(modelData.address, modelData.minimizada)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        visible: dock.menuAbierto
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: dock.menuAbierto = false
+    }
+    Rectangle {
+        visible: dock.menuAbierto
+        x: dock.aLaDerecha ? dock.width - 76 - 230 : 76
+        y: dock.menuY
+        width: 230; height: columnaMenuDock.height + 16
+        radius: 12; color: Theme.panelSolido
+        border.color: Theme.borde; border.width: 1
+        focus: dock.menuAbierto
+        Keys.onEscapePressed: dock.menuAbierto = false
+        Column {
+            id: columnaMenuDock
+            anchors { left: parent.left; right: parent.right
+                      top: parent.top; margins: 8 }
+            spacing: 2
+            Text {
+                text: dock.menuDatos.etiqueta || ""
+                color: Theme.textoSuave; leftPadding: 12; height: 22
+                font { family: Theme.fuente; pixelSize: 12 }
+                elide: Text.ElideRight; width: parent.width
+            }
+            Repeater {
+                model: [
+                    { id: "abrir", texto: "Abrir", visible: true },
+                    { id: "fijar", visible: true,
+                      texto: dock.menuDatos.fijada ? "Desfijar del dock" : "Fijar al dock" },
+                    { id: "cerrar", texto: "Cerrar ventana",
+                      visible: !!dock.menuDatos.address },
+                    { id: "ajustes", texto: "Ajustes del dock", visible: true }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    visible: modelData.visible
+                    width: columnaMenuDock.width
+                    height: visible ? 34 : 0
+                    radius: 8
+                    color: zonaMenuDock.containsMouse ? Theme.panel : "transparent"
+                    Text {
+                        anchors.left: parent.left; anchors.leftMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.texto; color: Theme.texto
+                        font { family: Theme.fuente; pixelSize: 14 }
+                    }
+                    MouseArea {
+                        id: zonaMenuDock
+                        anchors.fill: parent; hoverEnabled: true
+                        onClicked: {
+                            var d = dock.menuDatos
+                            dock.menuAbierto = false
+                            if (modelData.id === "abrir") dock.abrirDatos(d)
+                            else if (modelData.id === "fijar") dock.alternarFijada(d)
+                            else if (modelData.id === "cerrar") dock.cerrar(d.address)
+                            else if (modelData.id === "ajustes") dock.ajustesDockClicked()
                         }
                     }
                 }

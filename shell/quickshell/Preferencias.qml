@@ -43,6 +43,8 @@ QtObject {
     // ---- Dock lateral ----
     property string dockPosicion: "izquierda" // izquierda | derecha
     property bool dockMagnificacion: true
+    property var dockFijadas: []     // extras fijadas por el usuario
+    property var dockDesfijadas: []  // fijas de fabrica quitadas
     // Ocultado inteligente (v3.35, Angel: Firefox abierto cubria el
     // dock y no se ocultaba): si una ventana tapa el dock, se
     // esconde y reaparece al tocar el borde de la pantalla.
@@ -87,6 +89,8 @@ QtObject {
             barraColor = d.barraColor
         if (d.barraAcento === "tema" || /^#[0-9a-fA-F]{6}$/.test(d.barraAcento || ""))
             barraAcento = d.barraAcento
+        if (Array.isArray(d.dockFijadas)) dockFijadas = d.dockFijadas
+        if (Array.isArray(d.dockDesfijadas)) dockDesfijadas = d.dockDesfijadas
         if (d.dockPosicion) dockPosicion = d.dockPosicion
         if (d.ventanasModo) ventanasModo = d.ventanasModo
     }

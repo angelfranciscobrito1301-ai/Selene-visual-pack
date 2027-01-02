@@ -32,6 +32,7 @@ ShellRoot {
         onMenuClicked: lanzador.toggle()
         onTiendaClicked: tienda.toggle()
         onAjustesClicked: ajustes.toggle()
+        onAjustesDockClicked: ajustes.abrirSeccion("dock")
     }
     Hexagonos {}
     BotonesVentana {}

@@ -380,6 +380,8 @@ PanelWindow {
     // ---- Preferencias persistentes (~/.config/selene/ajustes.json) ----
     property bool dockMagnificacion: true
     property bool dockOcultadoInteligente: true
+    property var dockFijadas: []
+    property var dockDesfijadas: []
     property string dockPosicion: "izquierda"
     property string fondoElegido: ""
     property string tecladoElegido: ""
@@ -422,6 +424,8 @@ PanelWindow {
         var datos = {
             dockMagnificacion: dockMagnificacion,
             dockOcultadoInteligente: dockOcultadoInteligente,
+            dockFijadas: dockFijadas,
+            dockDesfijadas: dockDesfijadas,
             dockPosicion: dockPosicion,
             fondo: fondoElegido,
             teclado: tecladoElegido,
@@ -597,6 +601,8 @@ PanelWindow {
                                 ventana.dockMagnificacion = datos.dockMagnificacion === true
                             if (datos.dockOcultadoInteligente !== undefined)
                                 ventana.dockOcultadoInteligente = datos.dockOcultadoInteligente === true
+                            if (Array.isArray(datos.dockFijadas)) ventana.dockFijadas = datos.dockFijadas
+                            if (Array.isArray(datos.dockDesfijadas)) ventana.dockDesfijadas = datos.dockDesfijadas
                             if (datos.dockPosicion) ventana.dockPosicion = datos.dockPosicion
                             if (datos.fondo) ventana.fondoElegido = datos.fondo
                             if (datos.teclado) ventana.tecladoElegido = datos.teclado
